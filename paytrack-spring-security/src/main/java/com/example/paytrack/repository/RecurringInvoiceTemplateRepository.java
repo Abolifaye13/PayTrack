@@ -1,3 +1,4 @@
+
 package com.example.paytrack.repository;
 
 import com.example.paytrack.entity.invoice.RecurringInvoiceTemplate;
@@ -17,4 +18,8 @@ public interface RecurringInvoiceTemplateRepository
     );
 
     List<RecurringInvoiceTemplate> findByActiveTrueAndIssueDay(Integer issueDay);
+
+    List<RecurringInvoiceTemplate> findByActiveTrueAndIssueDayGreaterThan(
+            Integer issueDay
+    );
 }
