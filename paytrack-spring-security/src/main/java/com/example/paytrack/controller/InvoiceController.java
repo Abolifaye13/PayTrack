@@ -12,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
@@ -41,18 +42,25 @@ public class InvoiceController {
         AppUser user = appUserRepository
                 .findByEmail(authentication.getName())
                 .orElseThrow(() ->
-                        new RuntimeException("User not found"));
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "User not found"
+                        ));
 
         if (user.getOrganisation() == null) {
-            throw new RuntimeException(
-                    "User is not associated with an organisation");
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Organisation not found"
+            );
         }
 
         Invoice invoice = request.getInvoice();
         invoice.setOrganisation(user.getOrganisation());
 
         Invoice savedInvoice = invoiceService.createDraft(
-                invoice, request.getLines());
+                invoice,
+                request.getLines()
+        );
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -66,27 +74,38 @@ public class InvoiceController {
         AppUser user = appUserRepository
                 .findByEmail(authentication.getName())
                 .orElseThrow(() ->
-                        new RuntimeException("User not found"));
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "User not found"
+                        ));
 
         if (user.getOrganisation() == null) {
-            throw new RuntimeException(
-                    "User is not associated with an organisation");
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Organisation not found"
+            );
         }
 
         List<Invoice> invoices =
                 invoiceRepository.findByOrganisation_Id(
-                        user.getOrganisation().getId());
+                        user.getOrganisation().getId()
+                );
 
         List<Map<String, Object>> response = invoices.stream()
                 .map(invoice -> Map.<String, Object>ofEntries(
                         Map.entry("id", invoice.getId()),
                         Map.entry("invoiceNumber", invoice.getInvoiceNumber()),
                         Map.entry("subtotal", invoice.getSubtotal()),
-                        Map.entry("retentionPercentage", invoice.getRetentionPercentage()),
-                        Map.entry("retainedAmount", invoice.getRetainedAmount()),
-                        Map.entry("releasedAmount", invoice.getReleasedAmount()),
-                        Map.entry("remainingHeldAmount", invoice.getRemainingHeldAmount()),
-                        Map.entry("totalAmount", invoice.getTotalAmount()),
+                        Map.entry("retentionPercentage",
+                                invoice.getRetentionPercentage()),
+                        Map.entry("retainedAmount",
+                                invoice.getRetainedAmount()),
+                        Map.entry("releasedAmount",
+                                invoice.getReleasedAmount()),
+                        Map.entry("remainingHeldAmount",
+                                invoice.getRemainingHeldAmount()),
+                        Map.entry("totalAmount",
+                                invoice.getTotalAmount()),
                         Map.entry("currency", invoice.getCurrency()),
                         Map.entry("status", invoice.getStatus()),
                         Map.entry("milestoneId",
@@ -97,6 +116,47 @@ public class InvoiceController {
                 .toList();
 
         return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Fetch an invoice only if it belongs to the
+     * authenticated user's organisation.
+     *
+     * Returns 404 for invoices belonging to another
+     * organisation or for invoices that do not exist.
+     */
+    @GetMapping("/{invoiceId}")
+    public ResponseEntity<Invoice> getInvoiceById(
+            @PathVariable Long invoiceId,
+            Authentication authentication) {
+
+        AppUser user = appUserRepository
+                .findByEmail(authentication.getName())
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Invoice not found"
+                        ));
+
+        if (user.getOrganisation() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Invoice not found"
+            );
+        }
+
+        Invoice invoice = invoiceRepository
+                .findByIdAndOrganisation_Id(
+                        invoiceId,
+                        user.getOrganisation().getId()
+                )
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Invoice not found"
+                        ));
+
+        return ResponseEntity.ok(invoice);
     }
 
     public static class InvoiceDraftRequest {
