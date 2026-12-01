@@ -1,3 +1,4 @@
+
 package com.example.paytrack.security;
 
 import org.springframework.context.annotation.Bean;
@@ -24,7 +25,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .anyRequest().authenticated()
             )
-            .httpBasic(basic -> {});
+            .formLogin(form -> form.defaultSuccessUrl("/api/auth/login", true).permitAll());
 
         return http.build();
     }
