@@ -1,0 +1,247 @@
+
+package com.example.paytrack.invoice;
+
+import com.example.paytrack.entity.AppUser;
+import com.example.paytrack.entity.invoice.Invoice;
+import com.example.paytrack.repository.AppUserRepository;
+import com.example.paytrack.repository.InvoiceRepository;
+
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.security.MessageDigest;
+import java.util.Base64;
+
+@Service
+public class InvoicePdfGenerationService {
+
+    private final InvoiceRepository invoiceRepository;
+    private final AppUserRepository appUserRepository;
+
+    @Value("${paytrack.invoice.pdf-storage:./private-invoice-pdfs}")
+    private String storageDirectory;
+
+    @Value("${paytrack.invoice.link-expiry-seconds:900}")
+    private long expirySeconds;
+
+    @Value("${paytrack.invoice.download-secret}")
+    private String secret;
+
+    public InvoicePdfGenerationService(
+            InvoiceRepository invoiceRepository,
+            AppUserRepository appUserRepository) {
+        this.invoiceRepository = invoiceRepository;
+        this.appUserRepository = appUserRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public String generateInvoicePdf(Long invoiceId, String email)
+            throws Exception {
+
+        AppUser user = appUserRepository.findByEmail(email)
+                .orElseThrow(() ->
+                        new RuntimeException("User not found"));
+
+        Long organisationId = user.getOrganisation().getId();
+
+        Invoice invoice = invoiceRepository
+                .findByIdAndOrganisation_Id(
+                        invoiceId,
+                        organisationId)
+                .orElseThrow(() ->
+                        new RuntimeException("Invoice not found"));
+
+        byte[] pdfBytes = createPdf(invoice);
+
+        Path directory = Paths.get(storageDirectory)
+                .toAbsolutePath()
+                .normalize();
+
+        Files.createDirectories(directory);
+
+        String fileName = organisationId + "-" + invoiceId + ".pdf";
+
+        Path pdfPath = directory.resolve(fileName).normalize();
+
+        if (!pdfPath.startsWith(directory)) {
+            throw new SecurityException("Invalid PDF path");
+        }
+
+        Files.write(pdfPath, pdfBytes);
+
+        long expiry = System.currentTimeMillis() / 1000
+                + expirySeconds;
+
+        String payload = organisationId
+                + ":" + invoiceId
+                + ":" + expiry;
+
+        String encodedPayload = Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(
+                        payload.getBytes(StandardCharsets.UTF_8));
+
+        String signature = sign(encodedPayload);
+
+        return encodedPayload + "." + signature;
+    }
+
+    public byte[] downloadInvoicePdf(String token)
+            throws Exception {
+
+        String[] parts = token.split("\\.");
+
+        if (parts.length != 2) {
+            throw new SecurityException("Invalid download token");
+        }
+
+        String expectedSignature = sign(parts[0]);
+
+        boolean validSignature = MessageDigest.isEqual(
+                expectedSignature.getBytes(StandardCharsets.UTF_8),
+                parts[1].getBytes(StandardCharsets.UTF_8));
+
+        if (!validSignature) {
+            throw new SecurityException("Invalid token signature");
+        }
+
+        String payload = new String(
+                Base64.getUrlDecoder().decode(parts[0]),
+                StandardCharsets.UTF_8);
+
+        String[] values = payload.split(":");
+
+        if (values.length != 3) {
+            throw new SecurityException("Invalid token payload");
+        }
+
+        Long organisationId = Long.parseLong(values[0]);
+        Long invoiceId = Long.parseLong(values[1]);
+        long expiry = Long.parseLong(values[2]);
+
+        if (System.currentTimeMillis() / 1000 > expiry) {
+            throw new SecurityException("Download link expired");
+        }
+
+        Path directory = Paths.get(storageDirectory)
+                .toAbsolutePath()
+                .normalize();
+
+        Path pdfPath = directory
+                .resolve(organisationId + "-" + invoiceId + ".pdf")
+                .normalize();
+
+        if (!pdfPath.startsWith(directory)
+                || !Files.exists(pdfPath)) {
+            throw new RuntimeException("Invoice PDF not found");
+        }
+
+        return Files.readAllBytes(pdfPath);
+    }
+
+    private String sign(String value) throws Exception {
+
+        Mac mac = Mac.getInstance("HmacSHA256");
+
+        SecretKeySpec key = new SecretKeySpec(
+                secret.getBytes(StandardCharsets.UTF_8),
+                "HmacSHA256");
+
+        mac.init(key);
+
+        byte[] signature = mac.doFinal(
+                value.getBytes(StandardCharsets.UTF_8));
+
+        return Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(signature);
+    }
+
+    private byte[] createPdf(Invoice invoice) throws Exception {
+
+        try (PDDocument document = new PDDocument();
+             ByteArrayOutputStream output =
+                     new ByteArrayOutputStream()) {
+
+            PDPage page = new PDPage();
+            document.addPage(page);
+
+            PDType1Font font = new PDType1Font(
+                    Standard14Fonts.FontName.HELVETICA);
+
+            try (PDPageContentStream content =
+                         new PDPageContentStream(document, page)) {
+
+                content.beginText();
+
+                content.setFont(font, 18);
+                content.newLineAtOffset(50, 750);
+                content.showText("PAYTRACK - INVOICE");
+
+                content.setFont(font, 12);
+
+                content.newLineAtOffset(0, -40);
+                content.showText(
+                        "Invoice Number: "
+                                + safe(invoice.getInvoiceNumber()));
+
+                content.newLineAtOffset(0, -25);
+                content.showText(
+                        "Subtotal: " + safe(invoice.getSubtotal()));
+
+                content.newLineAtOffset(0, -25);
+                content.showText(
+                        "CGST: " + safe(invoice.getCgstAmount()));
+
+                content.newLineAtOffset(0, -25);
+                content.showText(
+                        "SGST: " + safe(invoice.getSgstAmount()));
+
+                content.newLineAtOffset(0, -25);
+                content.showText(
+                        "IGST: " + safe(invoice.getIgstAmount()));
+
+                content.newLineAtOffset(0, -25);
+                content.showText(
+                        "Tax Amount: " + safe(invoice.getTaxAmount()));
+
+                content.newLineAtOffset(0, -25);
+                content.showText(
+                        "Retention: " + safe(invoice.getRetainedAmount()));
+
+                content.newLineAtOffset(0, -25);
+                content.showText(
+                        "Released Amount: "
+                                + safe(invoice.getReleasedAmount()));
+
+                content.newLineAtOffset(0, -25);
+                content.showText(
+                        "Total Amount: " + safe(invoice.getTotalAmount()));
+
+                content.endText();
+            }
+
+            document.save(output);
+
+            return output.toByteArray();
+        }
+    }
+
+    private String safe(Object value) {
+        return value == null ? "N/A" : value.toString();
+    }
+}
