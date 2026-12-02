@@ -1,3 +1,4 @@
+
 name: PayTrack CI
 
 on:
@@ -63,6 +64,7 @@ jobs:
           SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/paytrack
           SPRING_DATASOURCE_USERNAME: paytrack
           SPRING_DATASOURCE_PASSWORD: paytrack123
+          PAYTRACK_INVOICE_DOWNLOAD_SECRET: ${{ secrets.PAYTRACK_INVOICE_DOWNLOAD_SECRET }}
 
       - name: Stop containers
         if: always()
