@@ -3,8 +3,10 @@ package com.example.paytrack.service;
 
 import com.example.paytrack.entity.invoice.Invoice;
 import com.example.paytrack.entity.invoice.InvoiceLine;
+import com.example.paytrack.entity.milestone.JobMilestone;
 import com.example.paytrack.repository.InvoiceLineRepository;
 import com.example.paytrack.repository.InvoiceRepository;
+import com.example.paytrack.repository.JobMilestoneRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,7 +14,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
-import java.util.Objects;
 
 @Service
 public class InvoiceService {
@@ -21,15 +22,91 @@ public class InvoiceService {
     private final InvoiceLineRepository invoiceLineRepository;
     private final InvoiceLineCalculator calculator;
     private final GstCalculator gstCalculator;
+    private final JobMilestoneRepository milestoneRepository;
 
     public InvoiceService(
             InvoiceRepository invoiceRepository,
-            InvoiceLineRepository invoiceLineRepository) {
+            InvoiceLineRepository invoiceLineRepository,
+            JobMilestoneRepository milestoneRepository) {
 
         this.invoiceRepository = invoiceRepository;
         this.invoiceLineRepository = invoiceLineRepository;
+        this.milestoneRepository = milestoneRepository;
         this.calculator = new InvoiceLineCalculator();
         this.gstCalculator = new GstCalculator();
+    }
+
+    @Transactional
+    public Invoice issueInvoice(Long invoiceId) {
+
+        Invoice invoice = invoiceRepository.findById(invoiceId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Invoice not found"));
+
+        if (!"DRAFT".equalsIgnoreCase(invoice.getStatus())) {
+            throw new IllegalStateException(
+                    "Only draft invoices can be issued");
+        }
+
+        invoice.setStatus("ISSUED");
+
+        return invoiceRepository.save(invoice);
+    }
+
+    @Transactional
+    public Invoice updateDraft(
+            Long invoiceId,
+            Invoice updatedInvoice,
+            List<InvoiceLine> updatedLines) {
+
+        Invoice existingInvoice = invoiceRepository.findById(invoiceId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Invoice not found"));
+
+        if (!"DRAFT".equalsIgnoreCase(existingInvoice.getStatus())) {
+            throw new IllegalStateException(
+                    "Only draft invoices can be updated");
+        }
+
+        if (updatedInvoice == null) {
+            throw new IllegalArgumentException(
+                    "Invoice details are required");
+        }
+
+        // Preserve invoice identity and organisation.
+        existingInvoice.setInvoiceNumber(
+                updatedInvoice.getInvoiceNumber());
+
+        existingInvoice.setCurrency(
+                updatedInvoice.getCurrency());
+
+        existingInvoice.setSupplierState(
+                updatedInvoice.getSupplierState());
+
+        existingInvoice.setCustomerState(
+                updatedInvoice.getCustomerState());
+
+        existingInvoice.setRetentionPercentage(
+                updatedInvoice.getRetentionPercentage());
+
+        existingInvoice.setRecurringTemplateId(
+                updatedInvoice.getRecurringTemplateId());
+
+        existingInvoice.setBillingPeriod(
+                updatedInvoice.getBillingPeriod());
+
+        // createDraft will validate and resolve the milestone.
+        existingInvoice.setMilestone(
+                updatedInvoice.getMilestone());
+
+        // Delete old invoice lines before adding updated lines.
+        List<InvoiceLine> existingLines =
+                invoiceLineRepository.findByInvoice_Id(invoiceId);
+
+        invoiceLineRepository.deleteAll(existingLines);
+
+        // Recalculate invoice values and save updated lines.
+        return createDraft(existingInvoice, updatedLines);
     }
 
     @Transactional
@@ -47,7 +124,8 @@ public class InvoiceService {
                     "At least one invoice line is required");
         }
 
-        if (invoice.getOrganisation() == null) {
+        if (invoice.getOrganisation() == null
+                || invoice.getOrganisation().getId() == null) {
             throw new IllegalArgumentException(
                     "Organisation is required");
         }
@@ -62,6 +140,37 @@ public class InvoiceService {
 
             throw new IllegalArgumentException(
                     "Retention percentage must be between 0 and 100");
+        }
+
+        // Validate milestone, if invoice is linked to one.
+        if (invoice.getMilestone() != null) {
+
+            Long milestoneId = invoice.getMilestone().getId();
+
+            if (milestoneId == null) {
+                throw new IllegalArgumentException(
+                        "Valid milestone ID is required");
+            }
+
+            JobMilestone milestone = milestoneRepository
+                    .findById(milestoneId)
+                    .orElseThrow(() ->
+                            new IllegalArgumentException(
+                                    "Milestone not found"));
+
+            if (!milestone.getOrganisation().getId().equals(
+                    invoice.getOrganisation().getId())) {
+
+                throw new IllegalArgumentException(
+                        "Milestone does not belong to this organisation");
+            }
+
+            if (!"PENDING".equals(milestone.getStatus())) {
+                throw new IllegalArgumentException(
+                        "Invoice can only be linked to a pending milestone");
+            }
+
+            invoice.setMilestone(milestone);
         }
 
         String invoiceCurrency = invoice.getCurrency();
