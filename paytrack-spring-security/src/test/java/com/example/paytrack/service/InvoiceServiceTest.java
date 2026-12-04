@@ -64,10 +64,10 @@ class InvoiceServiceTest {
 
         Long invoiceId = createdInvoice.getId();
         BigDecimal originalAmount = createdInvoice.getTotalAmount();
-        String originalInvoiceNumber = createdInvoice.getInvoiceNumber();
 
-        // Issue the invoice before attempting to update it.
-        invoiceService.issueInvoice(invoiceId);
+        Invoice issuedInvoice = invoiceService.issueInvoice(invoiceId);
+
+        String originalInvoiceNumber = issuedInvoice.getInvoiceNumber();
 
         Invoice changedInvoice = new Invoice();
         changedInvoice.setInvoiceNumber("CHANGED-INVOICE");
