@@ -58,6 +58,43 @@ public class InvoicePdfController {
                                 .body(pdf);
         }
 
+        @PostMapping("/credit-notes/{creditNoteId}/generate-pdf")
+        public ResponseEntity<Map<String, String>> generateCreditNotePdf(
+                        @PathVariable Long creditNoteId,
+                        Authentication authentication) throws Exception {
+
+                String token = invoicePdfService.generateCreditNotePdf(
+                                creditNoteId,
+                                authentication.getName());
+
+                String downloadUrl = ServletUriComponentsBuilder
+                                .fromCurrentContextPath()
+                                .path("/api/invoices/credit-notes/pdf-download")
+                                .queryParam("token", token)
+                                .toUriString();
+
+                return ResponseEntity.ok(
+                                Map.of(
+                                                "message",
+                                                "Credit note PDF generated successfully",
+                                                "downloadUrl", downloadUrl));
+        }
+
+        @GetMapping("/credit-notes/pdf-download")
+        public ResponseEntity<byte[]> downloadCreditNotePdf(
+                        @RequestParam String token) throws Exception {
+
+                byte[] pdf = invoicePdfService.downloadCreditNotePdf(token);
+
+                return ResponseEntity.ok()
+                                .contentType(MediaType.APPLICATION_PDF)
+                                .header(
+                                                HttpHeaders.CONTENT_DISPOSITION,
+                                                "attachment; filename=\"credit-note.pdf\"")
+                                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                                .body(pdf);
+        }
+
         @ExceptionHandler(SecurityException.class)
         public ResponseEntity<Map<String, String>> handleSecurityException(
                         SecurityException exception) {

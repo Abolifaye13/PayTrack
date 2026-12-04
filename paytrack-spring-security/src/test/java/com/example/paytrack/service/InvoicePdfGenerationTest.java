@@ -5,7 +5,12 @@ import com.example.paytrack.entity.invoice.Invoice;
 import com.example.paytrack.entity.invoice.InvoiceLine;
 import com.example.paytrack.invoice.InvoicePdfGenerationService;
 import com.example.paytrack.repository.OrganisationRepository;
+import com.example.paytrack.service.CreditNoteService;
 import com.example.paytrack.service.InvoiceService;
+import com.example.paytrack.entity.invoice.CreditNote;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +37,9 @@ class InvoicePdfGenerationTest {
 
         @Autowired
         private InvoiceService invoiceService;
+
+        @Autowired
+        private CreditNoteService creditNoteService;
 
         @Autowired
         private OrganisationRepository organisationRepository;
@@ -114,6 +122,18 @@ class InvoicePdfGenerationTest {
                 }
 
                 return draft;
+        }
+
+        private CreditNote createCreditNote() {
+
+                Invoice invoice = createInvoice(true);
+
+                return creditNoteService.createCreditNote(
+                                invoice.getId(),
+                                1L,
+                                new BigDecimal("200.00"),
+                                "INR",
+                                "Correction of excess billing");
         }
 
         @Test
@@ -247,4 +267,182 @@ class InvoicePdfGenerationTest {
                                 () -> pdfService.downloadInvoicePdf(
                                                 "invalid-token"));
         }
+
+        @Test
+        void creditNotePdfIsGeneratedAndStored()
+                        throws Exception {
+
+                CreditNote creditNote = createCreditNote();
+
+                String token = pdfService.generateCreditNotePdf(
+                                creditNote.getId(), USER_A);
+
+                assertNotNull(token);
+                assertFalse(token.isBlank());
+
+                Path pdfPath = temporaryDirectory.resolve(
+                                "CN-1-" + creditNote.getId() + ".pdf");
+
+                assertTrue(Files.exists(pdfPath));
+                assertTrue(Files.size(pdfPath) > 0);
+        }
+
+        @Test
+        void validCreditNoteTokenDownloadsPdf()
+                        throws Exception {
+
+                CreditNote creditNote = createCreditNote();
+
+                String token = pdfService.generateCreditNotePdf(
+                                creditNote.getId(), USER_A);
+
+                byte[] pdf = pdfService.downloadCreditNotePdf(token);
+
+                assertNotNull(pdf);
+                assertTrue(pdf.length > 5);
+
+                String header = new String(
+                                pdf, 0, 5, StandardCharsets.US_ASCII);
+
+                assertEquals("%PDF-", header);
+
+                assertArrayEquals(
+                                Files.readAllBytes(
+                                                temporaryDirectory.resolve(
+                                                                "CN-1-" + creditNote.getId()
+                                                                                + ".pdf")),
+                                pdf);
+        }
+
+        @Test
+        void creditNotePdfContainsLinkedInvoiceDetails()
+                        throws Exception {
+
+                CreditNote creditNote = createCreditNote();
+
+                String token = pdfService.generateCreditNotePdf(
+                                creditNote.getId(), USER_A);
+
+                byte[] pdf = pdfService.downloadCreditNotePdf(token);
+
+                try (PDDocument document = Loader.loadPDF(pdf)) {
+
+                        String text = new PDFTextStripper()
+                                        .getText(document);
+
+                        assertTrue(text.contains(
+                                        "PAYTRACK - CREDIT NOTE"));
+
+                        assertTrue(text.contains(
+                                        creditNote.getCreditNoteNumber()));
+
+                        assertTrue(text.contains(
+                                        "Original Invoice ID: "
+                                                        + creditNote.getInvoiceId()));
+
+                        assertTrue(text.contains(
+                                        "200.00 INR"));
+
+                        assertTrue(text.contains(
+                                        "Correction of excess billing"));
+                }
+        }
+
+        @Test
+        void anotherOrganisationCannotGenerateCreditNotePdf() {
+
+                CreditNote creditNote = createCreditNote();
+
+                ResponseStatusException exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> pdfService.generateCreditNotePdf(
+                                                creditNote.getId(), USER_B));
+
+                assertEquals(
+                                HttpStatus.NOT_FOUND,
+                                exception.getStatusCode());
+
+                assertEquals(
+                                "Credit note not found",
+                                exception.getReason());
+        }
+
+        @Test
+        void modifiedCreditNoteTokenIsRejected()
+                        throws Exception {
+
+                CreditNote creditNote = createCreditNote();
+
+                String token = pdfService.generateCreditNotePdf(
+                                creditNote.getId(), USER_A);
+
+                int signatureStart = token.indexOf('.') + 1;
+
+                char original = token.charAt(signatureStart);
+
+                char replacement = original == 'A' ? 'B' : 'A';
+
+                String modifiedToken = token.substring(0, signatureStart)
+                                + replacement
+                                + token.substring(signatureStart + 1);
+
+                assertThrows(
+                                SecurityException.class,
+                                () -> pdfService.downloadCreditNotePdf(
+                                                modifiedToken));
+        }
+
+        @Test
+        void expiredCreditNoteTokenIsRejected()
+                        throws Exception {
+
+                ReflectionTestUtils.setField(
+                                pdfService,
+                                "expirySeconds",
+                                -1L);
+
+                CreditNote creditNote = createCreditNote();
+
+                String token = pdfService.generateCreditNotePdf(
+                                creditNote.getId(), USER_A);
+
+                SecurityException exception = assertThrows(
+                                SecurityException.class,
+                                () -> pdfService.downloadCreditNotePdf(token));
+
+                assertEquals(
+                                "Download link expired",
+                                exception.getMessage());
+        }
+
+        @Test
+        void invoiceTokenCannotDownloadCreditNotePdf()
+                        throws Exception {
+
+                Invoice invoice = createInvoice(true);
+
+                String invoiceToken = pdfService.generateInvoicePdf(
+                                invoice.getId(), USER_A);
+
+                assertThrows(
+                                SecurityException.class,
+                                () -> pdfService.downloadCreditNotePdf(
+                                                invoiceToken));
+        }
+
+        @Test
+        void creditNoteTokenCannotDownloadInvoicePdf()
+                        throws Exception {
+
+                CreditNote creditNote = createCreditNote();
+
+                String creditNoteToken = pdfService.generateCreditNotePdf(
+                                creditNote.getId(), USER_A);
+
+                assertThrows(
+                                SecurityException.class,
+                                () -> pdfService.downloadInvoicePdf(
+                                                creditNoteToken));
+        }
+
 }

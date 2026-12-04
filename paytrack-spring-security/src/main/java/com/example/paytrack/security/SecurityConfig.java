@@ -22,16 +22,17 @@ public class SecurityConfig {
             throws Exception {
 
         http
-            .csrf(csrf -> csrf.disable())
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/invoices/pdf-download").permitAll()
-                .anyRequest().authenticated()
-            )
-            .httpBasic(Customizer.withDefaults())
-            .formLogin(form -> form
-                .defaultSuccessUrl("/api/auth/login", true)
-                .permitAll()
-            );
+                .csrf(csrf -> csrf.disable())
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(
+                                "/api/invoices/pdf-download",
+                                "/api/invoices/credit-notes/pdf-download")
+                        .permitAll()
+                        .anyRequest().authenticated())
+                .httpBasic(Customizer.withDefaults())
+                .formLogin(form -> form
+                        .defaultSuccessUrl("/api/auth/login", true)
+                        .permitAll());
 
         return http.build();
     }
