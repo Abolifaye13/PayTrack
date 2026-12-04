@@ -5,6 +5,7 @@ import com.example.paytrack.entity.invoice.Invoice;
 import com.example.paytrack.entity.invoice.InvoiceLine;
 import com.example.paytrack.invoice.InvoicePdfGenerationService;
 import com.example.paytrack.repository.OrganisationRepository;
+import com.example.paytrack.service.InvoiceService;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,6 +13,8 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.nio.file.Files;
@@ -24,227 +27,224 @@ import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest
 class InvoicePdfGenerationTest {
 
-    @Autowired
-    private InvoicePdfGenerationService pdfService;
+        @Autowired
+        private InvoicePdfGenerationService pdfService;
 
-    @Autowired
-    private InvoiceService invoiceService;
+        @Autowired
+        private InvoiceService invoiceService;
 
-    @Autowired
-    private OrganisationRepository organisationRepository;
+        @Autowired
+        private OrganisationRepository organisationRepository;
 
-    @TempDir
-    Path temporaryDirectory;
+        @TempDir
+        Path temporaryDirectory;
 
-    private static final String USER_A =
-            "adminA@paytrack.com";
+        private static final String USER_A = "adminA@paytrack.com";
 
-    private static final String USER_B =
-            "adminB@paytrack.com";
+        private static final String USER_B = "adminB@paytrack.com";
 
-    @BeforeEach
-    void configureTestStorage() {
+        @BeforeEach
+        void configureTestStorage() {
 
-        ReflectionTestUtils.setField(
-                pdfService,
-                "storageDirectory",
-                temporaryDirectory.toString());
+                ReflectionTestUtils.setField(
+                                pdfService,
+                                "storageDirectory",
+                                temporaryDirectory.toString());
 
-        ReflectionTestUtils.setField(
-                pdfService,
-                "expirySeconds",
-                900L);
-    }
-
-    @org.junit.jupiter.api.AfterEach
-    void restoreConfiguration() {
-
-        ReflectionTestUtils.setField(
-                pdfService,
-                "storageDirectory",
-                originalStorageDirectory);
-
-        ReflectionTestUtils.setField(
-                pdfService,
-                "expirySeconds",
-                originalExpirySeconds);
-    }
-
-    private String originalStorageDirectory;
-    private Long originalExpirySeconds;
-
-    @Autowired
-    void captureConfiguration(
-            InvoicePdfGenerationService service) {
-
-        originalStorageDirectory =
-                (String) ReflectionTestUtils.getField(
-                        service, "storageDirectory");
-
-        originalExpirySeconds =
-                (Long) ReflectionTestUtils.getField(
-                        service, "expirySeconds");
-    }
-
-    private Invoice createInvoice(boolean issue) {
-
-        Organisation organisation =
-                organisationRepository.findById(1L)
-                        .orElseThrow();
-
-        Invoice invoice = new Invoice();
-
-        invoice.setOrganisation(organisation);
-        invoice.setCurrency("INR");
-        invoice.setSupplierState("Maharashtra");
-        invoice.setCustomerState("Maharashtra");
-        invoice.setRetentionPercentage(BigDecimal.ZERO);
-
-        InvoiceLine line = new InvoiceLine();
-
-        line.setQuantity(BigDecimal.ONE);
-        line.setUnitPrice(new BigDecimal("1000"));
-        line.setDiscount(BigDecimal.ZERO);
-        line.setGstRate(new BigDecimal("18"));
-        line.setCurrency("INR");
-
-        Invoice draft = invoiceService.createDraft(
-                invoice, List.of(line));
-
-        if (issue) {
-            return invoiceService.issueInvoice(draft.getId());
+                ReflectionTestUtils.setField(
+                                pdfService,
+                                "expirySeconds",
+                                900L);
         }
 
-        return draft;
-    }
+        @org.junit.jupiter.api.AfterEach
+        void restoreConfiguration() {
 
-    @Test
-    void issuedInvoicePdfIsGeneratedAndStored()
-            throws Exception {
+                ReflectionTestUtils.setField(
+                                pdfService,
+                                "storageDirectory",
+                                originalStorageDirectory);
 
-        Invoice invoice = createInvoice(true);
+                ReflectionTestUtils.setField(
+                                pdfService,
+                                "expirySeconds",
+                                originalExpirySeconds);
+        }
 
-        String token = pdfService.generateInvoicePdf(
-                invoice.getId(), USER_A);
+        private String originalStorageDirectory;
+        private Long originalExpirySeconds;
 
-        assertNotNull(token);
-        assertFalse(token.isBlank());
+        @Autowired
+        void captureConfiguration(
+                        InvoicePdfGenerationService service) {
 
-        Path pdfPath = temporaryDirectory.resolve(
-                "1-" + invoice.getId() + ".pdf");
+                originalStorageDirectory = (String) ReflectionTestUtils.getField(
+                                service, "storageDirectory");
 
-        assertTrue(Files.exists(pdfPath));
-        assertTrue(Files.size(pdfPath) > 0);
-    }
+                originalExpirySeconds = (Long) ReflectionTestUtils.getField(
+                                service, "expirySeconds");
+        }
 
-    @Test
-    void validSignedTokenDownloadsPdf()
-            throws Exception {
+        private Invoice createInvoice(boolean issue) {
 
-        Invoice invoice = createInvoice(true);
+                Organisation organisation = organisationRepository.findById(1L)
+                                .orElseThrow();
 
-        String token = pdfService.generateInvoicePdf(
-                invoice.getId(), USER_A);
+                Invoice invoice = new Invoice();
 
-        byte[] pdf = pdfService.downloadInvoicePdf(token);
+                invoice.setOrganisation(organisation);
+                invoice.setCurrency("INR");
+                invoice.setSupplierState("Maharashtra");
+                invoice.setCustomerState("Maharashtra");
+                invoice.setRetentionPercentage(BigDecimal.ZERO);
 
-        assertNotNull(pdf);
-        assertTrue(pdf.length > 5);
+                InvoiceLine line = new InvoiceLine();
 
-        String header = new String(
-                pdf, 0, 5, StandardCharsets.US_ASCII);
+                line.setQuantity(BigDecimal.ONE);
+                line.setUnitPrice(new BigDecimal("1000"));
+                line.setDiscount(BigDecimal.ZERO);
+                line.setGstRate(new BigDecimal("18"));
+                line.setCurrency("INR");
 
-        assertEquals("%PDF-", header);
+                Invoice draft = invoiceService.createDraft(
+                                invoice, List.of(line));
 
-        assertArrayEquals(
-                Files.readAllBytes(
-                        temporaryDirectory.resolve(
-                                "1-" + invoice.getId() + ".pdf")),
-                pdf);
-    }
+                if (issue) {
+                        return invoiceService.issueInvoice(draft.getId());
+                }
 
-    @Test
-    void draftInvoiceCannotGenerateOfficialPdf() {
+                return draft;
+        }
 
-        Invoice invoice = createInvoice(false);
+        @Test
+        void issuedInvoicePdfIsGeneratedAndStored()
+                        throws Exception {
 
-        assertThrows(
-                IllegalStateException.class,
-                () -> pdfService.generateInvoicePdf(
-                        invoice.getId(), USER_A));
-    }
+                Invoice invoice = createInvoice(true);
 
-    @Test
-    void anotherOrganisationCannotGeneratePdf() {
+                String token = pdfService.generateInvoicePdf(
+                                invoice.getId(), USER_A);
 
-        Invoice invoice = createInvoice(true);
+                assertNotNull(token);
+                assertFalse(token.isBlank());
 
-        RuntimeException exception = assertThrows(
-                RuntimeException.class,
-                () -> pdfService.generateInvoicePdf(
-                        invoice.getId(), USER_B));
+                Path pdfPath = temporaryDirectory.resolve(
+                                "1-" + invoice.getId() + ".pdf");
 
-        assertEquals(
-                "Invoice not found",
-                exception.getMessage());
-    }
+                assertTrue(Files.exists(pdfPath));
+                assertTrue(Files.size(pdfPath) > 0);
+        }
 
-    @Test
-    void modifiedTokenIsRejected()
-            throws Exception {
+        @Test
+        void validSignedTokenDownloadsPdf()
+                        throws Exception {
 
-        Invoice invoice = createInvoice(true);
+                Invoice invoice = createInvoice(true);
 
-        String token = pdfService.generateInvoicePdf(
-                invoice.getId(), USER_A);
+                String token = pdfService.generateInvoicePdf(
+                                invoice.getId(), USER_A);
 
-        int signatureStart = token.indexOf('.') + 1;
+                byte[] pdf = pdfService.downloadInvoicePdf(token);
 
-        char original = token.charAt(signatureStart);
+                assertNotNull(pdf);
+                assertTrue(pdf.length > 5);
 
-        char replacement =
-                original == 'A' ? 'B' : 'A';
+                String header = new String(
+                                pdf, 0, 5, StandardCharsets.US_ASCII);
 
-        String modifiedToken =
-                token.substring(0, signatureStart)
-                        + replacement
-                        + token.substring(signatureStart + 1);
+                assertEquals("%PDF-", header);
 
-        assertThrows(
-                SecurityException.class,
-                () -> pdfService.downloadInvoicePdf(
-                        modifiedToken));
-    }
+                assertArrayEquals(
+                                Files.readAllBytes(
+                                                temporaryDirectory.resolve(
+                                                                "1-" + invoice.getId() + ".pdf")),
+                                pdf);
+        }
 
-    @Test
-    void expiredDownloadTokenIsRejected()
-            throws Exception {
+        @Test
+        void draftInvoiceCannotGenerateOfficialPdf() {
 
-        ReflectionTestUtils.setField(
-                pdfService,
-                "expirySeconds",
-                -1L);
+                Invoice invoice = createInvoice(false);
 
-        Invoice invoice = createInvoice(true);
+                assertThrows(
+                                IllegalStateException.class,
+                                () -> pdfService.generateInvoicePdf(
+                                                invoice.getId(), USER_A));
+        }
 
-        String token = pdfService.generateInvoicePdf(
-                invoice.getId(), USER_A);
+        @Test
+        void anotherOrganisationCannotGeneratePdf() {
 
-        SecurityException exception = assertThrows(
-                SecurityException.class,
-                () -> pdfService.downloadInvoicePdf(token));
+                Invoice invoice = createInvoice(true);
 
-        assertEquals(
-                "Download link expired",
-                exception.getMessage());
-    }
+                ResponseStatusException exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> pdfService.generateInvoicePdf(
+                                                invoice.getId(), USER_B));
 
-    @Test
-    void malformedTokenIsRejected() {
+                assertEquals(
+                                HttpStatus.NOT_FOUND,
+                                exception.getStatusCode());
 
-        assertThrows(
-                SecurityException.class,
-                () -> pdfService.downloadInvoicePdf(
-                        "invalid-token"));
-    }
+                assertEquals(
+                                "Invoice not found",
+                                exception.getReason());
+        }
+
+        @Test
+        void modifiedTokenIsRejected()
+                        throws Exception {
+
+                Invoice invoice = createInvoice(true);
+
+                String token = pdfService.generateInvoicePdf(
+                                invoice.getId(), USER_A);
+
+                int signatureStart = token.indexOf('.') + 1;
+
+                char original = token.charAt(signatureStart);
+
+                char replacement = original == 'A' ? 'B' : 'A';
+
+                String modifiedToken = token.substring(0, signatureStart)
+                                + replacement
+                                + token.substring(signatureStart + 1);
+
+                assertThrows(
+                                SecurityException.class,
+                                () -> pdfService.downloadInvoicePdf(
+                                                modifiedToken));
+        }
+
+        @Test
+        void expiredDownloadTokenIsRejected()
+                        throws Exception {
+
+                ReflectionTestUtils.setField(
+                                pdfService,
+                                "expirySeconds",
+                                -1L);
+
+                Invoice invoice = createInvoice(true);
+
+                String token = pdfService.generateInvoicePdf(
+                                invoice.getId(), USER_A);
+
+                SecurityException exception = assertThrows(
+                                SecurityException.class,
+                                () -> pdfService.downloadInvoicePdf(token));
+
+                assertEquals(
+                                "Download link expired",
+                                exception.getMessage());
+        }
+
+        @Test
+        void malformedTokenIsRejected() {
+
+                assertThrows(
+                                SecurityException.class,
+                                () -> pdfService.downloadInvoicePdf(
+                                                "invalid-token"));
+        }
 }

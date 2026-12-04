@@ -12,6 +12,8 @@ import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,7 +55,8 @@ public class InvoicePdfGenerationService {
                         throws Exception {
 
                 AppUser user = appUserRepository.findByEmail(email)
-                                .orElseThrow(() -> new RuntimeException("User not found"));
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.UNAUTHORIZED, "User not found"));
 
                 Long organisationId = user.getOrganisation().getId();
 
@@ -61,7 +64,8 @@ public class InvoicePdfGenerationService {
                                 .findByIdAndOrganisation_Id(
                                                 invoiceId,
                                                 organisationId)
-                                .orElseThrow(() -> new RuntimeException("Invoice not found"));
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND, "Invoice not found"));
 
                 if (!"ISSUED".equalsIgnoreCase(invoice.getStatus())) {
                         throw new IllegalStateException(
@@ -150,7 +154,8 @@ public class InvoicePdfGenerationService {
 
                 if (!pdfPath.startsWith(directory)
                                 || !Files.exists(pdfPath)) {
-                        throw new RuntimeException("Invoice PDF not found");
+                        throw new ResponseStatusException(
+                                        HttpStatus.NOT_FOUND, "Invoice PDF not found");
                 }
 
                 return Files.readAllBytes(pdfPath);

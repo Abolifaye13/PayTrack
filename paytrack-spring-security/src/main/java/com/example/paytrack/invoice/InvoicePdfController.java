@@ -1,7 +1,7 @@
-
 package com.example.paytrack.invoice;
 
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -18,6 +18,7 @@ public class InvoicePdfController {
 
         public InvoicePdfController(
                         InvoicePdfGenerationService invoicePdfService) {
+
                 this.invoicePdfService = invoicePdfService;
         }
 
@@ -53,6 +54,34 @@ public class InvoicePdfController {
                                 .header(
                                                 HttpHeaders.CONTENT_DISPOSITION,
                                                 "attachment; filename=\"invoice.pdf\"")
+                                .header(HttpHeaders.CACHE_CONTROL, "no-store")
                                 .body(pdf);
+        }
+
+        @ExceptionHandler(SecurityException.class)
+        public ResponseEntity<Map<String, String>> handleSecurityException(
+                        SecurityException exception) {
+
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                                .body(Map.of(
+                                                "error", "Invalid or expired download link"));
+        }
+
+        @ExceptionHandler(IllegalStateException.class)
+        public ResponseEntity<Map<String, String>> handleIllegalState(
+                        IllegalStateException exception) {
+
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                                .body(Map.of(
+                                                "error", exception.getMessage()));
+        }
+
+        @ExceptionHandler(IllegalArgumentException.class)
+        public ResponseEntity<Map<String, String>> handleInvalidArgument(
+                        IllegalArgumentException exception) {
+
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                                .body(Map.of(
+                                                "error", "Invalid request"));
         }
 }
