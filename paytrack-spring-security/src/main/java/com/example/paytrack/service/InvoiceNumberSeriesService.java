@@ -49,10 +49,11 @@ public class InvoiceNumberSeriesService {
                 String financialYear = getFinancialYear(issueDate);
 
                 String prefix = jdbcTemplate.queryForObject("""
-                                SELECT invoice_prefix
+                                                               SELECT invoice_prefix
                                 FROM organisations
                                 WHERE id = ?
-                                """,
+                                FOR UPDATE
+                                                                """,
                                 String.class,
                                 organisationId);
 
