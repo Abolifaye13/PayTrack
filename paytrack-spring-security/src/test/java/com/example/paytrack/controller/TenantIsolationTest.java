@@ -7,6 +7,7 @@ import com.example.paytrack.entity.invoice.Invoice;
 import com.example.paytrack.repository.AppUserRepository;
 import com.example.paytrack.repository.InvoiceRepository;
 import com.example.paytrack.service.InvoiceService;
+import com.example.paytrack.service.CreditNoteService;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,6 +32,9 @@ class TenantIsolationTest {
     private AppUserRepository appUserRepository;
 
     @Mock
+    private CreditNoteService creditNoteService;
+
+    @Mock
     private InvoiceRepository invoiceRepository;
 
     @Mock
@@ -53,9 +57,11 @@ class TenantIsolationTest {
     @BeforeEach
     void setUp() {
         invoiceController = new InvoiceController(
-                invoiceService,
-                appUserRepository,
-                invoiceRepository
+        invoiceService,
+        creditNoteService,
+        appUserRepository,
+        invoiceRepository
+
         );
 
         when(authentication.getName())
