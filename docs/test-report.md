@@ -1,0 +1,145 @@
+﻿# PayTrack - Test Report
+
+## 1. Testing Overview
+
+Testing was performed using JUnit, Mockito, MockMvc, PostgreSQL and GitHub Actions. Live deployment verification was performed using PowerShell HTTP requests, Render and Supabase Storage.
+
+## 2. Automated Test Results
+
+| Metric | Result |
+|---|---|
+| Total backend tests | 69 |
+| Passed | 69 |
+| Failures | 0 |
+| Errors | 0 |
+| Skipped | 0 |
+| Build result | SUCCESS |
+
+## 3. Functional and Integration Testing
+
+| Test Scenario | Expected Result | Result |
+|---|---|---|
+| Invoice draft creation | Draft created successfully | PASS |
+| Invoice issuance | Status changes to ISSUED | PASS |
+| Concurrent invoice issuance | 20 successful requests | PASS |
+| Invoice number uniqueness | No duplicate numbers | PASS |
+| Consecutive invoice numbering | No gaps | PASS |
+| Financial-year transition | Counter restarts | PASS |
+| Transaction rollback | Failed issuance does not consume number | PASS |
+| Organisation isolation | Independent numbering series | PASS |
+| Custom invoice prefix | Configured prefix is used | PASS |
+| Unauthorized prefix modification | Request rejected | PASS |
+| Prefix modification after issuance | Request rejected | PASS |
+| Issued invoice modification | HTTP 409 | PASS |
+| Credit note creation | Linked to original invoice | PASS |
+| Excess credit amount | Request rejected | PASS |
+| Currency mismatch | Request rejected | PASS |
+| Concurrent credit note creation | Excess credit prevented | PASS |
+| Cross-tenant invoice access | Access rejected | PASS |
+| Invoice PDF generation | Valid PDF generated | PASS |
+| Credit note PDF generation | Valid PDF generated | PASS |
+| Valid signed download link | PDF downloaded | PASS |
+| Tampered download token | Access rejected | PASS |
+| Expired download token | Access rejected | PASS |
+| Milestone retention release | Held amount released | PASS |
+| Repeated milestone completion | No duplicate release | PASS |
+| Missing or invalid CSRF token | HTTP 403 | PASS |
+| Deployment password configuration | Passwords securely hashed | PASS |
+
+## 4. Concurrent Invoice Issuance
+
+Twenty parallel API requests were executed using ExecutorService.
+
+Results:
+
+- Successful issuance requests: 20
+- Unique invoice numbers: 20
+- Duplicate numbers: 0
+- Missing numbers: 0
+- Final series counter: 20
+
+The test verified transactional row locking and consecutive number allocation.
+
+## 5. Live Deployment Testing
+
+Live application:
+
+https://paytrack-1zo6.onrender.com
+
+### Invoice Test Data
+
+| Parameter | Value |
+|---|---|
+| Invoice ID | 1 |
+| Invoice number | INV-2026-27-0001 |
+| Subtotal | INR 1000 |
+| CGST | INR 90 |
+| SGST | INR 90 |
+| IGST | INR 0 |
+| Total tax | INR 180 |
+| Total amount | INR 1180 |
+| Final status | ISSUED |
+
+### Credit Note Test Data
+
+| Parameter | Value |
+|---|---|
+| Credit note ID | 1 |
+| Linked invoice ID | 1 |
+| Credit amount | INR 200 |
+| Currency | INR |
+| Status | ISSUED |
+
+### Live Verification Results
+
+| Scenario | Result |
+|---|---|
+| Administrator authentication | PASS |
+| CSRF token retrieval | PASS |
+| Invoice draft creation | PASS |
+| Invoice issuance | PASS |
+| Issued invoice modification rejected with HTTP 409 | PASS |
+| Linked credit note creation | PASS |
+| Invoice PDF download | PASS |
+| Credit note PDF download | PASS |
+| Invoice upload to Supabase | PASS |
+| Credit note upload to Supabase | PASS |
+| PDF signature validation | PASS |
+| PDF downloads after Render redeployment | PASS |
+
+## 6. Cloud Storage Evidence
+
+Private bucket: paytrack-pdfs
+
+| Stored Object | File Size |
+|---|---|
+| 1-1.pdf | 948 bytes |
+| CN-1-1.pdf | 1015 bytes |
+
+Both downloaded files contained the expected PDF file signature.
+
+A manual Render redeployment was performed. Previously generated signed links successfully downloaded both PDFs without regenerating the documents.
+
+## 7. Continuous Integration
+
+GitHub Actions verified the integrated backend changes before deployment.
+
+Relevant pull requests:
+
+- PR #13: Invoice numbering, credit notes and PDF storage.
+- PR #14: Deployment security and CSRF protection.
+
+## 8. Outstanding Verification
+
+- Formal code coverage percentage.
+- Complete original role-permission matrix.
+- Exact assigned client-specific rule.
+- Long-running production scheduler execution.
+- Live signed-link expiry.
+- Complete reconciliation and original acceptance-criteria review.
+
+## 9. Conclusion
+
+All 69 tests in the recorded backend test run passed. Live testing also verified invoice issuance, immutability, linked credit notes and persistent cloud PDF storage.
+
+These results establish the tested functionality but do not constitute verification of every original project requirement.
