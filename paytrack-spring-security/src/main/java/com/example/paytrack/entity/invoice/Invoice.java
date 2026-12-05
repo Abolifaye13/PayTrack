@@ -23,7 +23,7 @@ public class Invoice {
     @Column(name = "billing_period")
     private LocalDate billingPeriod;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false)
     private String invoiceNumber;
 
     @Column(nullable = false, precision = 12, scale = 2)

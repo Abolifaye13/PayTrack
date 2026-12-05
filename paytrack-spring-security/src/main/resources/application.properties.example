@@ -9,3 +9,18 @@ spring.jpa.hibernate.ddl-auto=validate
 spring.jpa.show-sql=true
 
 spring.flyway.enabled=true
+
+# PDF storage configuration
+paytrack.pdf.storage-type=${PAYTRACK_PDF_STORAGE_TYPE:local}
+
+# Local PDF storage
+paytrack.invoice.pdf-storage=${PAYTRACK_INVOICE_PDF_STORAGE:./private-invoice-pdfs}
+
+# Signed download link configuration
+paytrack.invoice.link-expiry-seconds=${PAYTRACK_INVOICE_LINK_EXPIRY_SECONDS:900}
+paytrack.invoice.download-secret=${PAYTRACK_INVOICE_DOWNLOAD_SECRET}
+
+# S3-compatible object storage
+paytrack.s3.endpoint=${PAYTRACK_S3_ENDPOINT:}
+paytrack.s3.bucket=${PAYTRACK_S3_BUCKET:paytrack-pdfs}
+paytrack.s3.region=${PAYTRACK_S3_REGION:us-east-1}
