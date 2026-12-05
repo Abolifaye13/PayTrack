@@ -27,6 +27,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -156,7 +158,7 @@ class InvoicePrefixApiTest {
             throws Exception {
 
         mockMvc.perform(
-                put(ENDPOINT)
+                put(ENDPOINT).with(csrf())
                         .with(user(adminA).roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -177,7 +179,7 @@ class InvoicePrefixApiTest {
             throws Exception {
 
         mockMvc.perform(
-                put(ENDPOINT)
+                put(ENDPOINT).with(csrf())
                         .with(user(adminA).roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -207,7 +209,7 @@ class InvoicePrefixApiTest {
             throws Exception {
 
         mockMvc.perform(
-                put(ENDPOINT)
+                put(ENDPOINT).with(csrf())
                         .with(user(adminA).roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -227,7 +229,7 @@ class InvoicePrefixApiTest {
             throws Exception {
 
         mockMvc.perform(
-                put(ENDPOINT)
+                put(ENDPOINT).with(csrf())
                         .with(user(normalUser).roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -250,7 +252,7 @@ class InvoicePrefixApiTest {
                 createIssuedInvoice(organisationA);
 
         mockMvc.perform(
-                put(ENDPOINT)
+                put(ENDPOINT).with(csrf())
                         .with(user(adminA).roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -288,7 +290,7 @@ class InvoicePrefixApiTest {
         createIssuedInvoice(organisationA);
 
         mockMvc.perform(
-                put(ENDPOINT)
+                put(ENDPOINT).with(csrf())
                         .with(user(adminA).roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -305,7 +307,7 @@ class InvoicePrefixApiTest {
             throws Exception {
 
         mockMvc.perform(
-                put(ENDPOINT)
+                put(ENDPOINT).with(csrf())
                         .with(user(adminA).roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""

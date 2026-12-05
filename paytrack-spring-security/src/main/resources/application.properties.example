@@ -24,3 +24,9 @@ paytrack.invoice.download-secret=${PAYTRACK_INVOICE_DOWNLOAD_SECRET}
 paytrack.s3.endpoint=${PAYTRACK_S3_ENDPOINT:}
 paytrack.s3.bucket=${PAYTRACK_S3_BUCKET:paytrack-pdfs}
 paytrack.s3.region=${PAYTRACK_S3_REGION:us-east-1}
+
+# Deployment security configuration
+paytrack.deployment.secure-passwords=${PAYTRACK_DEPLOYMENT_SECURE_PASSWORDS:false}
+
+paytrack.admin.a.password=${PAYTRACK_ADMIN_A_PASSWORD:}
+paytrack.admin.b.password=${PAYTRACK_ADMIN_B_PASSWORD:}

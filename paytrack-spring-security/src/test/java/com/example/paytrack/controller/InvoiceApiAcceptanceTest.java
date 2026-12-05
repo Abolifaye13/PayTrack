@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -131,7 +132,7 @@ class InvoiceApiAcceptanceTest {
             throws Exception {
 
         String response = mockMvc.perform(
-                post("/api/invoices/{id}/generate-pdf", invoiceId)
+                post("/api/invoices/{id}/generate-pdf", invoiceId).with(csrf())
                         .with(user(USER_A).roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.downloadUrl").exists())
@@ -185,7 +186,7 @@ class InvoiceApiAcceptanceTest {
                 """;
 
         mockMvc.perform(
-                put("/api/invoices/{id}", invoice.getId())
+                put("/api/invoices/{id}", invoice.getId()).with(csrf())
                         .with(user(USER_A).roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
@@ -227,7 +228,7 @@ class InvoiceApiAcceptanceTest {
 
         mockMvc.perform(
                 post("/api/invoices/{id}/credit-notes",
-                        invoice.getId())
+                        invoice.getId()).with(csrf())
                         .with(user(USER_A).roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
@@ -326,7 +327,7 @@ class InvoiceApiAcceptanceTest {
 
         mockMvc.perform(
                 post("/api/invoices/{id}/generate-pdf",
-                        invoice.getId())
+                        invoice.getId()).with(csrf())
                         .with(user(USER_B).roles("ADMIN")))
                 .andExpect(status().isNotFound());
     }
@@ -349,7 +350,7 @@ class InvoiceApiAcceptanceTest {
 
         String creditResponse = mockMvc.perform(
                 post("/api/invoices/{id}/credit-notes",
-                        invoice.getId())
+                        invoice.getId()).with(csrf())
                         .with(user(USER_A).roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
@@ -363,7 +364,7 @@ class InvoiceApiAcceptanceTest {
 
         String pdfResponse = mockMvc.perform(
                 post("/api/invoices/credit-notes/{id}/generate-pdf",
-                        creditNoteId.longValue())
+                        creditNoteId.longValue()).with(csrf())
                         .with(user(USER_A).roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andReturn()
