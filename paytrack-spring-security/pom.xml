@@ -58,6 +58,13 @@
             <version>3.0.6</version>
         </dependency>
 
+        <!-- S3-compatible PDF Storage -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+            <version>2.31.54</version>
+        </dependency>
+
         <!-- PostgreSQL Flyway Support -->
         <dependency>
             <groupId>org.flywaydb</groupId>

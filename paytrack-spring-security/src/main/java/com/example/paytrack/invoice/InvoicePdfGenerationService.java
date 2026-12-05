@@ -5,6 +5,7 @@ import com.example.paytrack.entity.AppUser;
 import com.example.paytrack.entity.invoice.Invoice;
 import com.example.paytrack.repository.AppUserRepository;
 import com.example.paytrack.repository.InvoiceRepository;
+
 import com.example.paytrack.entity.invoice.CreditNote;
 import com.example.paytrack.repository.CreditNoteRepository;
 
@@ -36,6 +37,7 @@ public class InvoicePdfGenerationService {
         private final InvoiceRepository invoiceRepository;
         private final AppUserRepository appUserRepository;
         private final CreditNoteRepository creditNoteRepository;
+        private final PdfStorageService pdfStorageService;
 
         @Value("${paytrack.invoice.pdf-storage:./private-invoice-pdfs}")
         private String storageDirectory;
@@ -49,11 +51,13 @@ public class InvoicePdfGenerationService {
         public InvoicePdfGenerationService(
                         InvoiceRepository invoiceRepository,
                         AppUserRepository appUserRepository,
-                        CreditNoteRepository creditNoteRepository) {
+                        CreditNoteRepository creditNoteRepository,
+                        PdfStorageService pdfStorageService) {
 
                 this.invoiceRepository = invoiceRepository;
                 this.appUserRepository = appUserRepository;
                 this.creditNoteRepository = creditNoteRepository;
+                this.pdfStorageService = pdfStorageService;
         }
 
         @Transactional(readOnly = true)
@@ -80,21 +84,12 @@ public class InvoicePdfGenerationService {
 
                 byte[] pdfBytes = createPdf(invoice);
 
-                Path directory = Paths.get(storageDirectory)
-                                .toAbsolutePath()
-                                .normalize();
-
-                Files.createDirectories(directory);
-
                 String fileName = organisationId + "-" + invoiceId + ".pdf";
 
-                Path pdfPath = directory.resolve(fileName).normalize();
-
-                if (!pdfPath.startsWith(directory)) {
-                        throw new SecurityException("Invalid PDF path");
-                }
-
-                Files.write(pdfPath, pdfBytes);
+                pdfStorageService.store(
+                                storageDirectory,
+                                fileName,
+                                pdfBytes);
 
                 long expiry = System.currentTimeMillis() / 1000
                                 + expirySeconds;
@@ -150,21 +145,11 @@ public class InvoicePdfGenerationService {
                         throw new SecurityException("Download link expired");
                 }
 
-                Path directory = Paths.get(storageDirectory)
-                                .toAbsolutePath()
-                                .normalize();
+                String fileName = organisationId + "-" + invoiceId + ".pdf";
 
-                Path pdfPath = directory
-                                .resolve(organisationId + "-" + invoiceId + ".pdf")
-                                .normalize();
-
-                if (!pdfPath.startsWith(directory)
-                                || !Files.exists(pdfPath)) {
-                        throw new ResponseStatusException(
-                                        HttpStatus.NOT_FOUND, "Invoice PDF not found");
-                }
-
-                return Files.readAllBytes(pdfPath);
+                return pdfStorageService.retrieve(
+                                storageDirectory,
+                                fileName);
         }
 
         @Transactional(readOnly = true)
@@ -193,22 +178,13 @@ public class InvoicePdfGenerationService {
 
                 byte[] pdfBytes = createCreditNotePdf(creditNote);
 
-                Path directory = Paths.get(storageDirectory)
-                                .toAbsolutePath()
-                                .normalize();
-
-                Files.createDirectories(directory);
-
                 String fileName = "CN-" + organisationId
                                 + "-" + creditNoteId + ".pdf";
 
-                Path pdfPath = directory.resolve(fileName).normalize();
-
-                if (!pdfPath.startsWith(directory)) {
-                        throw new SecurityException("Invalid PDF path");
-                }
-
-                Files.write(pdfPath, pdfBytes);
+                pdfStorageService.store(
+                                storageDirectory,
+                                fileName,
+                                pdfBytes);
 
                 long expiry = System.currentTimeMillis() / 1000
                                 + expirySeconds;
@@ -262,24 +238,12 @@ public class InvoicePdfGenerationService {
                         throw new SecurityException("Download link expired");
                 }
 
-                Path directory = Paths.get(storageDirectory)
-                                .toAbsolutePath()
-                                .normalize();
+                String fileName = "CN-" + organisationId
+                                + "-" + creditNoteId + ".pdf";
 
-                Path pdfPath = directory.resolve(
-                                "CN-" + organisationId
-                                                + "-" + creditNoteId + ".pdf")
-                                .normalize();
-
-                if (!pdfPath.startsWith(directory)
-                                || !Files.exists(pdfPath)) {
-
-                        throw new ResponseStatusException(
-                                        HttpStatus.NOT_FOUND,
-                                        "Credit note PDF not found");
-                }
-
-                return Files.readAllBytes(pdfPath);
+                return pdfStorageService.retrieve(
+                                storageDirectory,
+                                fileName);
         }
 
         private String sign(String value) throws Exception {
