@@ -27,6 +27,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -149,7 +151,7 @@ class InvoiceConcurrencyApiTest {
 
                     String response = mockMvc.perform(
                             post("/api/invoices/{id}/issue",
-                                    invoiceId)
+                                    invoiceId).with(csrf())
                                     .with(user(adminEmail)
                                             .roles("ADMIN")))
                             .andExpect(status().isOk())
