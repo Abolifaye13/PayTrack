@@ -258,3 +258,34 @@ Reason: Prevent accidental exposure through the repository.
 ## 15. Design Limitations
 
 The current repository contains two backend modules. Full frontend integration, complete role coverage, production scheduling reliability and complete original specification compliance remain outstanding or unverified.
+
+## 16. Client-Specific Rule – FR-2.08
+
+### Client Details
+
+- **Client:** Kestrelmoor Medical Supply Pvt Ltd
+- **Client Contact:** Asha Varghese, Head of Finance Operations
+- **Phase:** PayTrack Phase 2 – Payments and Reconciliation
+- **Requirement:** FR-2.08
+
+### Client's Extra Rule (Verbatim)
+
+"Please make a 60-day hold: if any invoice is more than 60 days past due, the customer cannot start a new pay-now link until a payment is allocated."
+
+### Business Rule
+
+Each invoice carries a batch-linked credit hold. A customer with any invoice past 60 days is blocked from new pay-now links until a payment is allocated. Allocation must respect the hold status shown on the invoice.
+
+### Expected Behaviour
+
+1. The system identifies invoices that are more than 60 days past due.
+2. The customer is marked as held when any invoice crosses the 60-day overdue threshold.
+3. The system refuses to create a new pay-now link for a held customer.
+4. Payment allocation must respect the hold status shown on the invoice.
+5. The hold is cleared when the applicable payment allocation resolves the overdue condition.
+
+### Requirement Mapping and Testing
+
+This client-specific rule is mapped to **FR-2.08**.
+
+At least one automated test or reproducible analysis must verify that a customer with an invoice more than 60 days past due cannot create a new pay-now link until a payment is allocated.
