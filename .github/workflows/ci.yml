@@ -17,7 +17,16 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
+      # Secret scanning
+      - name: Scan repository for secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Java setup
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
@@ -33,6 +42,7 @@ jobs:
           chmod +x customer-crud-gstin/mvnw
           chmod +x paytrack-spring-security/mvnw
 
+      # Docker validation
       - name: Validate Docker Compose
         run: docker compose config -q
 
@@ -53,10 +63,12 @@ jobs:
           docker compose logs
           exit 1
 
+      # Customer CRUD tests
       - name: Build and test Customer CRUD
         run: bash mvnw -B clean verify
         working-directory: customer-crud-gstin
 
+      # PayTrack tests
       - name: Build and test PayTrack Spring Security
         run: bash mvnw -B clean verify
         working-directory: paytrack-spring-security
@@ -64,8 +76,9 @@ jobs:
           SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/paytrack
           SPRING_DATASOURCE_USERNAME: paytrack
           SPRING_DATASOURCE_PASSWORD: paytrack123
-          PAYTRACK_INVOICE_DOWNLOAD_SECRET: ${{ secrets.PAYTRACK_INVOICE_DOWNLOAD_SECRET }}
+          INVOICE_DOWNLOAD_SECRET: ${{ secrets.PAYTRACK_INVOICE_DOWNLOAD_SECRET }}
 
+      # Cleanup
       - name: Stop containers
         if: always()
         run: docker compose down
