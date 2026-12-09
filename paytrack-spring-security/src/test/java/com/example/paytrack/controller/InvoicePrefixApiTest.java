@@ -6,7 +6,8 @@ import com.example.paytrack.entity.invoice.InvoiceLine;
 import com.example.paytrack.repository.OrganisationRepository;
 import com.example.paytrack.service.InvoiceService;
 import com.example.paytrack.service.InvoiceNumberSeriesService;
-
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 
@@ -29,304 +30,323 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
-
 @SpringBootTest
 @AutoConfigureMockMvc
 class InvoicePrefixApiTest {
 
-    @Autowired
-    private MockMvc mockMvc;
+        @Autowired
+        private MockMvc mockMvc;
 
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
+        @Autowired
+        private JdbcTemplate jdbcTemplate;
 
-    @Autowired
-    private OrganisationRepository organisationRepository;
+        @Autowired
+        private OrganisationRepository organisationRepository;
 
-    @Autowired
-    private InvoiceService invoiceService;
+        @Autowired
+        private InvoiceService invoiceService;
 
-    @Autowired
-    private InvoiceNumberSeriesService numberSeriesService;
+        @Autowired
+        private InvoiceNumberSeriesService numberSeriesService;
 
-    private static final String ENDPOINT =
-            "/api/organisations/invoice-prefix";
+        private static final String ENDPOINT = "/api/organisations/invoice-prefix";
 
-    private Organisation organisationA;
-    private Organisation organisationB;
+        private Organisation organisationA;
+        private Organisation organisationB;
 
-    private String adminA;
-    private String adminB;
-    private String normalUser;
+        private String adminA;
+        private String adminB;
+        private String normalUser;
 
-    @BeforeEach
-    void setup() {
+        @BeforeEach
+        void setup() {
 
-        organisationA = createOrganisation();
-        organisationB = createOrganisation();
+                organisationA = createOrganisation();
+                organisationB = createOrganisation();
 
-        adminA = createUser(organisationA, "ADMIN");
-        adminB = createUser(organisationB, "ADMIN");
-        normalUser = createUser(organisationA, "USER");
-    }
+                adminA = createUser(organisationA, "ADMIN");
+                adminB = createUser(organisationB, "ADMIN");
+                normalUser = createUser(organisationA, "USER");
+        }
 
-    private Organisation createOrganisation() {
+        private Organisation createOrganisation() {
 
-        Organisation organisation = new Organisation();
+                Organisation organisation = new Organisation();
 
-        organisation.setName(
-                "Prefix-API-Test-" + UUID.randomUUID());
+                organisation.setName(
+                                "Prefix-API-Test-" + UUID.randomUUID());
 
-        return organisationRepository.saveAndFlush(
-                organisation);
-    }
+                return organisationRepository.saveAndFlush(
+                                organisation);
+        }
 
-    private String createUser(
-            Organisation organisation,
-            String role) {
+        private String createUser(
+                        Organisation organisation,
+                        String role) {
 
-        String email =
-                UUID.randomUUID() + "@test.paytrack.com";
+                String email = UUID.randomUUID() + "@test.paytrack.com";
 
-        jdbcTemplate.update("""
-                INSERT INTO app_users
-                (name, email, password, role, organisation_id)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                "Prefix API Test User",
-                email,
-                "unused-test-password",
-                role,
-                organisation.getId());
+                jdbcTemplate.update("""
+                                INSERT INTO app_users
+                                (name, email, password, role, organisation_id)
+                                VALUES (?, ?, ?, ?, ?)
+                                """,
+                                "Prefix API Test User",
+                                email,
+                                "unused-test-password",
+                                role,
+                                organisation.getId());
 
-        return email;
-    }
+                return email;
+        }
 
-    private String readStoredPrefix(Long organisationId) {
+        private String readStoredPrefix(Long organisationId) {
 
-        return jdbcTemplate.queryForObject("""
-                SELECT invoice_prefix
-                FROM organisations
-                WHERE id = ?
-                """,
-                String.class,
-                organisationId);
-    }
+                return jdbcTemplate.queryForObject("""
+                                SELECT invoice_prefix
+                                FROM organisations
+                                WHERE id = ?
+                                """,
+                                String.class,
+                                organisationId);
+        }
 
-    private Invoice createIssuedInvoice(
-            Organisation organisation) {
+        private Invoice createIssuedInvoice(
+                        Organisation organisation) {
 
-        Invoice invoice = new Invoice();
+                Invoice invoice = new Invoice();
 
-        invoice.setOrganisation(organisation);
-        invoice.setCurrency("INR");
-        invoice.setSupplierState("Maharashtra");
-        invoice.setCustomerState("Maharashtra");
-        invoice.setRetentionPercentage(BigDecimal.ZERO);
+                invoice.setOrganisation(organisation);
+                invoice.setCurrency("INR");
+                invoice.setSupplierState("Maharashtra");
+                invoice.setCustomerState("Maharashtra");
+                invoice.setRetentionPercentage(BigDecimal.ZERO);
 
-        InvoiceLine line = new InvoiceLine();
+                InvoiceLine line = new InvoiceLine();
 
-        line.setQuantity(BigDecimal.ONE);
-        line.setUnitPrice(new BigDecimal("1000"));
-        line.setDiscount(BigDecimal.ZERO);
-        line.setGstRate(new BigDecimal("18"));
-        line.setCurrency("INR");
+                line.setQuantity(BigDecimal.ONE);
+                line.setUnitPrice(new BigDecimal("1000"));
+                line.setDiscount(BigDecimal.ZERO);
+                line.setGstRate(new BigDecimal("18"));
+                line.setCurrency("INR");
 
-        Invoice draft = invoiceService.createDraft(
-                invoice, List.of(line));
+                Invoice draft = invoiceService.createDraft(
+                                invoice, List.of(line));
 
-        return invoiceService.issueInvoice(draft.getId());
-    }
+                return invoiceService.issueInvoice(draft.getId());
+        }
 
-    // Test 1: Administrator can view current prefix.
+        // Test 1: Administrator can view current prefix.
 
-    @Test
-    void administratorCanViewCurrentPrefix()
-            throws Exception {
+        @Test
+        void administratorCanViewCurrentPrefix()
+                        throws Exception {
 
-        mockMvc.perform(
-                get(ENDPOINT)
-                        .with(user(adminA).roles("ADMIN")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.prefix").value("INV"));
-    }
+                mockMvc.perform(
+                                get(ENDPOINT)
+                                                .with(user(adminA).roles("ADMIN")))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.prefix").value("INV"));
+        }
 
-    // Test 2: Administrator can configure a new prefix.
+        // Test 2: Administrator can configure a new prefix.
 
-    @Test
-    void administratorCanChangePrefixBeforeIssuance()
-            throws Exception {
+        @Test
+        void administratorCanChangePrefixBeforeIssuance()
+                        throws Exception {
 
-        mockMvc.perform(
-                put(ENDPOINT).with(csrf())
-                        .with(user(adminA).roles("ADMIN"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"prefix":" sales "}
-                                """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.prefix").value("SALES"));
+                mockMvc.perform(
+                                put(ENDPOINT).with(csrf())
+                                                .with(user(adminA).roles("ADMIN"))
+                                                .contentType(MediaType.APPLICATION_JSON)
+                                                .content("""
+                                                                {"prefix":" sales "}
+                                                                """))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.prefix").value("SALES"));
 
-        assertEquals(
-                "SALES",
-                readStoredPrefix(organisationA.getId()));
-    }
+                assertEquals(
+                                "SALES",
+                                readStoredPrefix(organisationA.getId()));
+        }
 
-    // Test 3: New invoices use the configured prefix.
+        // Test 3: New invoices use the configured prefix.
 
-    @Test
-    void newInvoiceUsesConfiguredPrefix()
-            throws Exception {
+        @Test
+        void newInvoiceUsesConfiguredPrefix()
+                        throws Exception {
 
-        mockMvc.perform(
-                put(ENDPOINT).with(csrf())
-                        .with(user(adminA).roles("ADMIN"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"prefix":"PT"}
-                                """))
-                .andExpect(status().isOk());
+                mockMvc.perform(
+                                put(ENDPOINT).with(csrf())
+                                                .with(user(adminA).roles("ADMIN"))
+                                                .contentType(MediaType.APPLICATION_JSON)
+                                                .content("""
+                                                                {"prefix":"PT"}
+                                                                """))
+                                .andExpect(status().isOk());
 
-        Invoice invoice =
+                Invoice invoice = createIssuedInvoice(organisationA);
+
+                String financialYear = numberSeriesService.getFinancialYear(
+                                LocalDate.now(
+                                                ZoneId.of("Asia/Kolkata")));
+
+                assertEquals(
+                                "PT-" + financialYear + "-0001",
+                                invoice.getInvoiceNumber());
+
+                assertEquals("ISSUED", invoice.getStatus());
+        }
+
+        // Test 4: Invalid prefix is rejected.
+
+        @Test
+        void invalidPrefixReturnsBadRequest()
+                        throws Exception {
+
+                mockMvc.perform(
+                                put(ENDPOINT).with(csrf())
+                                                .with(user(adminA).roles("ADMIN"))
+                                                .contentType(MediaType.APPLICATION_JSON)
+                                                .content("""
+                                                                {"prefix":"INV@123"}
+                                                                """))
+                                .andExpect(status().isBadRequest());
+
+                assertEquals(
+                                "INV",
+                                readStoredPrefix(organisationA.getId()));
+        }
+
+        // Test 5: Non-administrator cannot modify prefix.
+
+        @Test
+        void nonAdministratorCannotChangePrefix()
+                        throws Exception {
+
+                mockMvc.perform(
+                                put(ENDPOINT).with(csrf())
+                                                .with(user(normalUser).roles("USER"))
+                                                .contentType(MediaType.APPLICATION_JSON)
+                                                .content("""
+                                                                {"prefix":"SALES"}
+                                                                """))
+                                .andExpect(status().isForbidden());
+
+                assertEquals(
+                                "INV",
+                                readStoredPrefix(organisationA.getId()));
+        }
+
+        // Test 6: Prefix cannot change after numbering starts.
+
+        @Test
+        void prefixChangeAfterIssuanceReturnsConflict()
+                        throws Exception {
+
+                Invoice firstInvoice = createIssuedInvoice(organisationA);
+
+                mockMvc.perform(
+                                put(ENDPOINT).with(csrf())
+                                                .with(user(adminA).roles("ADMIN"))
+                                                .contentType(MediaType.APPLICATION_JSON)
+                                                .content("""
+                                                                {"prefix":"SALES"}
+                                                                """))
+                                .andExpect(status().isConflict());
+
+                assertEquals(
+                                "INV",
+                                readStoredPrefix(organisationA.getId()));
+
+                Invoice secondInvoice = createIssuedInvoice(organisationA);
+
+                String financialYear = numberSeriesService.getFinancialYear(
+                                LocalDate.now(
+                                                ZoneId.of("Asia/Kolkata")));
+
+                assertEquals(
+                                "INV-" + financialYear + "-0001",
+                                firstInvoice.getInvoiceNumber());
+
+                assertEquals(
+                                "INV-" + financialYear + "-0002",
+                                secondInvoice.getInvoiceNumber());
+        }
+
+        // Test 7: Saving the same prefix remains allowed.
+
+        @Test
+        void samePrefixCanBeSubmittedAfterIssuance()
+                        throws Exception {
+
                 createIssuedInvoice(organisationA);
 
-        String financialYear =
-                numberSeriesService.getFinancialYear(
-                        LocalDate.now(
-                                ZoneId.of("Asia/Kolkata")));
+                mockMvc.perform(
+                                put(ENDPOINT).with(csrf())
+                                                .with(user(adminA).roles("ADMIN"))
+                                                .contentType(MediaType.APPLICATION_JSON)
+                                                .content("""
+                                                                {"prefix":"INV"}
+                                                                """))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.prefix").value("INV"));
+        }
 
-        assertEquals(
-                "PT-" + financialYear + "-0001",
-                invoice.getInvoiceNumber());
+        // Test 8: Prefix configuration is tenant isolated.
 
-        assertEquals("ISSUED", invoice.getStatus());
-    }
+        @Test
+        void changingPrefixDoesNotAffectAnotherOrganisation()
+                        throws Exception {
 
-    // Test 4: Invalid prefix is rejected.
+                mockMvc.perform(
+                                put(ENDPOINT).with(csrf())
+                                                .with(user(adminA).roles("ADMIN"))
+                                                .contentType(MediaType.APPLICATION_JSON)
+                                                .content("""
+                                                                {"prefix":"SALES"}
+                                                                """))
+                                .andExpect(status().isOk());
 
-    @Test
-    void invalidPrefixReturnsBadRequest()
-            throws Exception {
+                mockMvc.perform(
+                                get(ENDPOINT)
+                                                .with(user(adminB).roles("ADMIN")))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.prefix").value("INV"));
 
-        mockMvc.perform(
-                put(ENDPOINT).with(csrf())
-                        .with(user(adminA).roles("ADMIN"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"prefix":"INV@123"}
-                                """))
-                .andExpect(status().isBadRequest());
+                assertEquals(
+                                "SALES",
+                                readStoredPrefix(organisationA.getId()));
 
-        assertEquals(
-                "INV",
-                readStoredPrefix(organisationA.getId()));
-    }
+                assertEquals(
+                                "INV",
+                                readStoredPrefix(organisationB.getId()));
+        }
 
-    // Test 5: Non-administrator cannot modify prefix.
+        // Test 9: Wrong input is rejected and prefix stays unchanged.
 
-    @Test
-    void nonAdministratorCannotChangePrefix()
-            throws Exception {
+        @ParameterizedTest
+        @ValueSource(strings = {
+                        "{\"prefix\":\"INV 123\"}", 
+                        "{\"prefix\":\"INV-1\"}", 
+                        "{\"prefix\":\"\"}", // empty
+                        "{\"prefix\":\"   \"}", // blank
+                        "{\"prefix\":null}", // null
+                        "{}", // missing field
+                        "{\"prefix\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}",
+                        "not-json" // malformed body
+        })
+        void wrongInputIsRejected(String body) throws Exception {
 
-        mockMvc.perform(
-                put(ENDPOINT).with(csrf())
-                        .with(user(normalUser).roles("USER"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"prefix":"SALES"}
-                                """))
-                .andExpect(status().isForbidden());
+                mockMvc.perform(
+                                put(ENDPOINT).with(csrf())
+                                                .with(user(adminA).roles("ADMIN"))
+                                                .contentType(MediaType.APPLICATION_JSON)
+                                                .content(body))
+                                .andExpect(status().isBadRequest());
 
-        assertEquals(
-                "INV",
-                readStoredPrefix(organisationA.getId()));
-    }
-
-    // Test 6: Prefix cannot change after numbering starts.
-
-    @Test
-    void prefixChangeAfterIssuanceReturnsConflict()
-            throws Exception {
-
-        Invoice firstInvoice =
-                createIssuedInvoice(organisationA);
-
-        mockMvc.perform(
-                put(ENDPOINT).with(csrf())
-                        .with(user(adminA).roles("ADMIN"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"prefix":"SALES"}
-                                """))
-                .andExpect(status().isConflict());
-
-        assertEquals(
-                "INV",
-                readStoredPrefix(organisationA.getId()));
-
-        Invoice secondInvoice =
-                createIssuedInvoice(organisationA);
-
-        String financialYear =
-                numberSeriesService.getFinancialYear(
-                        LocalDate.now(
-                                ZoneId.of("Asia/Kolkata")));
-
-        assertEquals(
-                "INV-" + financialYear + "-0001",
-                firstInvoice.getInvoiceNumber());
-
-        assertEquals(
-                "INV-" + financialYear + "-0002",
-                secondInvoice.getInvoiceNumber());
-    }
-
-    // Test 7: Saving the same prefix remains allowed.
-
-    @Test
-    void samePrefixCanBeSubmittedAfterIssuance()
-            throws Exception {
-
-        createIssuedInvoice(organisationA);
-
-        mockMvc.perform(
-                put(ENDPOINT).with(csrf())
-                        .with(user(adminA).roles("ADMIN"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"prefix":"INV"}
-                                """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.prefix").value("INV"));
-    }
-
-    // Test 8: Prefix configuration is tenant isolated.
-
-    @Test
-    void changingPrefixDoesNotAffectAnotherOrganisation()
-            throws Exception {
-
-        mockMvc.perform(
-                put(ENDPOINT).with(csrf())
-                        .with(user(adminA).roles("ADMIN"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"prefix":"SALES"}
-                                """))
-                .andExpect(status().isOk());
-
-        mockMvc.perform(
-                get(ENDPOINT)
-                        .with(user(adminB).roles("ADMIN")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.prefix").value("INV"));
-
-        assertEquals(
-                "SALES",
-                readStoredPrefix(organisationA.getId()));
-
-        assertEquals(
-                "INV",
-                readStoredPrefix(organisationB.getId()));
-    }
+                assertEquals(
+                                "INV",
+                                readStoredPrefix(organisationA.getId()));
+        }
 }
