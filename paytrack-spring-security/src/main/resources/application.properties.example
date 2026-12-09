@@ -9,3 +9,7 @@ spring.jpa.hibernate.ddl-auto=validate
 spring.jpa.show-sql=true
 
 spring.flyway.enabled=true
+
+paytrack.invoice.pdf-storage=./private-invoice-pdfs
+paytrack.invoice.link-expiry-seconds=900
+paytrack.invoice.download-secret=${INVOICE_DOWNLOAD_SECRET}

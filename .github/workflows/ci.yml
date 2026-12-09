@@ -69,6 +69,9 @@ jobs:
         working-directory: customer-crud-gstin
 
       # PayTrack tests
+      - name: Configure PayTrack application
+        run: cp src/main/resources/application.properties.example src/main/resources/application.properties
+        working-directory: paytrack-spring-security
       - name: Build and test PayTrack Spring Security
         run: bash mvnw -B clean verify
         working-directory: paytrack-spring-security
@@ -82,3 +85,4 @@ jobs:
       - name: Stop containers
         if: always()
         run: docker compose down
+
