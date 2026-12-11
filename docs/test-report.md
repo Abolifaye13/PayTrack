@@ -1,4 +1,4 @@
-﻿# PayTrack - Test Report
+# PayTrack - Test Report
 
 ## 1. Testing Overview
 
@@ -131,7 +131,7 @@ Relevant pull requests:
 
 ## 8. Outstanding Verification
 
-- Formal code coverage percentage.
+- Formal code coverage reporting completed; see Section 10.
 - Complete original role-permission matrix.
 - Exact assigned client-specific rule.
 - Long-running production scheduler execution.
@@ -143,3 +143,63 @@ Relevant pull requests:
 All 69 tests in the recorded backend test run passed. Live testing also verified invoice issuance, immutability, linked credit notes and persistent cloud PDF storage.
 
 These results establish the tested functionality but do not constitute verification of every original project requirement.
+
+
+## 10. Phase 2 - Code Coverage Improvement
+
+**Related issue:** #24 - Add JaCoCo code coverage reporting
+
+**Date:** 11 December 2026
+
+### Changes Implemented
+
+- Integrated JaCoCo Maven Plugin version 0.8.13.
+- Configured automatic coverage report generation during Maven verify.
+- Added InvoicePdfServiceTest.
+- Added RecurringInvoiceServiceTest.
+- Improved automated testing of PDF services and recurring invoice processing.
+
+### Coverage Results
+
+| Metric | Before | After |
+|---|---:|---:|
+| Overall instruction coverage | 55.25% | 71.51% |
+| Overall line coverage | 57.96% | 70.45% |
+| Overall branch coverage | 44.69% | 60.63% |
+| Service instruction coverage | 50.55% | 87.15% |
+| Service line coverage | 54.71% | 86.86% |
+| Service branch coverage | 44.17% | 68.93% |
+
+### Service-Level Improvements
+
+| Service | Before instruction coverage | After instruction coverage |
+|---|---:|---:|
+| InvoicePdfService | 4.56% | 94% |
+| RecurringInvoiceService | 7.32% | 100% |
+
+### Automated Test Results
+
+- Total tests: 95
+- Failures: 0
+- Errors: 0
+- Build result: SUCCESS
+
+### Generate Coverage Report
+
+From the paytrack-spring-security directory, with the local test environment configured:
+
+    .\mvnw.cmd clean verify
+
+Generated reports:
+
+- HTML: target/site/jacoco/index.html
+- CSV: target/site/jacoco/jacoco.csv
+- XML: target/site/jacoco/jacoco.xml
+
+### Conclusion
+
+The 70% service instruction and line coverage target has been exceeded.
+
+Branch coverage and controller coverage remain areas for future improvement.
+
+This change introduces automated coverage reporting but does not enforce a minimum coverage threshold during the Maven build.

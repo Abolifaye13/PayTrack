@@ -1,4 +1,4 @@
-﻿# PayTrack Spring Security Backend
+# PayTrack Spring Security Backend
 
 The main PayTrack backend provides secure multi-tenant invoice processing, credit notes, recurring billing, milestone retention and PDF generation.
 
@@ -67,6 +67,28 @@ Windows PowerShell:
 A running PostgreSQL instance and valid test environment configuration are required.
 
 Use a dedicated test database rather than the deployed database.
+
+
+## Code Coverage Reporting
+
+JaCoCo generates code coverage reports automatically during the Maven verify phase.
+
+Run the complete test suite:
+
+    .\mvnw.cmd clean verify
+
+Open the HTML coverage report in Windows PowerShell:
+
+    Invoke-Item target\site\jacoco\index.html
+
+Additional report formats:
+
+- target/site/jacoco/jacoco.csv
+- target/site/jacoco/jacoco.xml
+
+The reports include instruction, line, branch, method and class coverage.
+
+Use a dedicated local test database and configure the required environment variables before executing tests.
 
 ## Main API Endpoints
 
