@@ -1,4 +1,4 @@
-﻿# PayTrack - Phase 1: Invoicing Core
+# PayTrack - Phase 1: Invoicing Core
 
 PayTrack is a multi-tenant invoicing and financial management backend designed to help businesses manage customers, invoices, GST calculations, credit notes and recurring billing.
 
@@ -43,7 +43,7 @@ PayTrack is a multi-tenant invoicing and financial management backend designed t
 | Database migrations | Flyway |
 | PDF generation | Apache PDFBox |
 | Object storage | Supabase Storage, AWS S3 SDK |
-| Testing | JUnit, Mockito, MockMvc |
+| Testing | JUnit, Mockito, MockMvc, JaCoCo |
 | Build tool | Maven |
 | Containerization | Docker |
 | CI | GitHub Actions |
@@ -89,7 +89,7 @@ Customer management assessment module containing CRUD operations, GSTIN validati
 
 ## Verification Summary
 
-- 69 automated tests passed in the main backend.
+- Original Phase 1 release: 69 automated backend tests passed.
 - 20 concurrent invoice issuance API requests verified.
 - Consecutive invoice numbers without gaps or duplicates verified.
 - Financial-year counter reset verified.
@@ -99,6 +99,22 @@ Customer management assessment module containing CRUD operations, GSTIN validati
 - Invalid and expired signed links rejected in automated tests.
 - Cloud PDF persistence after Render redeployment verified.
 - GitHub Actions CI passed for the integrated implementation.
+
+## Post-Phase 1 Verification
+
+As of 11 December 2026:
+
+- 95 automated backend tests passed.
+- Overall instruction coverage: 71.51%.
+- Overall line coverage: 70.45%.
+- Service instruction coverage: 87.15%.
+- Service line coverage: 86.86%.
+- JaCoCo coverage reports are generated during Maven verify.
+- Code coverage improvements were merged through PR #27.
+
+The original Phase 1 release remains available at:
+
+https://github.com/Abolifaye13/PayTrack/releases/tag/v1.0.0
 
 ## Documentation
 

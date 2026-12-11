@@ -1,8 +1,8 @@
-﻿# PayTrack Release Notes
+# PayTrack Release Notes
 
 ## Phase 1 - Invoicing Core
 
-Release candidate for final Phase 1 submission.
+Phase 1 release v1.0.0, submitted on 7 December 2026.
 
 ## Implemented Features
 
@@ -70,7 +70,7 @@ Long-running scheduled execution in the deployed environment remains to be verif
 
 ## Testing Summary
 
-- Main backend: 69 automated tests passed.
+- Original Phase 1 release: 69 automated backend tests passed.
 - Concurrent issuance: 20 successful API requests with consecutive numbers.
 - Financial-year reset and transaction rollback verified.
 - Invoice immutability and credit note validation verified.
@@ -94,12 +94,36 @@ Long-running scheduled execution in the deployed environment remains to be verif
 - Java 17 and the current Spring Boot version differ from the original target stack.
 - The customer CRUD module is maintained separately from the deployed backend.
 - Complete frontend integration and the full specified role matrix are not verified.
-- Coverage percentage and complete original acceptance-criteria compliance are not established.
+- Code coverage reporting was added after the Phase 1 release. Complete original acceptance-criteria compliance remains unverified.
 - Exact assigned client-specific rule requires team confirmation.
 - Live signed-link expiry and long-running scheduler execution require further verification.
 
 ## Release Tag
 
-The existing v1.0.0 tag predates the latest implementation.
+The v1.0.0 tag points to commit edb9571, containing the final Phase 1 release documentation.
 
-Final release tagging must be coordinated with the team after documentation and final review.
+The original Phase 1 release tag is preserved. Subsequent improvements are tracked separately on the main branch.
+
+
+## Post-Phase 1 Improvements
+
+### 11 December 2026 - Code Coverage
+
+Related issue: #24
+Pull request: #27
+
+- Integrated JaCoCo 0.8.13.
+- Added InvoicePdfServiceTest and RecurringInvoiceServiceTest.
+- Increased the automated test suite from 69 to 95 tests.
+- All 95 tests passed without failures or errors.
+- Overall instruction coverage increased from 55.25% to 71.51%.
+- Overall line coverage increased from 57.96% to 70.45%.
+- Service instruction coverage increased from 50.55% to 87.15%.
+- Service line coverage increased from 54.71% to 86.86%.
+- The 70% service instruction and line coverage target was exceeded.
+
+Coverage reporting is automated, but a minimum coverage threshold is not enforced during the Maven build.
+
+Controller coverage and branch coverage remain areas for further improvement.
+
+These improvements are not part of the original v1.0.0 release snapshot.
