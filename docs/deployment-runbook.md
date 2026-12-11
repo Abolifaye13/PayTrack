@@ -1,4 +1,4 @@
-﻿# PayTrack - Deployment Runbook
+# PayTrack - Deployment Runbook
 
 ## 1. Deployment Architecture
 
@@ -143,7 +143,7 @@ Use unique strong passwords and distribute authorized demonstration credentials 
 | HTTP 403 | Check authorization, CSRF or signed-token validity |
 | HTTP 404 | Verify resource existence and tenant ownership |
 | HTTP 409 | Check invoice status or conflicting operation |
-| S3 upload failure | Verify endpoint, region, credentials and bucket configuration |
+| S3 upload failure | Verify endpoint, region, credentials, bucket configuration and provider health |
 | Slow initial response | Allow time for the free Render instance to wake up |
 
 ## 10. Monitoring and Recovery Limitations
@@ -157,3 +157,39 @@ Free database and storage plans have provider-specific limits. Monitor database 
 A dedicated message queue, dead-letter queue and replay procedure have not been established in the verified implementation.
 
 Do not claim automated disaster recovery or production availability guarantees.
+
+
+## 11. Temporary Object Storage Failure
+
+On 11 December 2026, live PDF generation temporarily returned HTTP 500, with S3 request failures recorded in Render logs.
+
+The Supabase project dashboard reported an unhealthy status. Existing PDF objects remained visible in the private bucket.
+
+A subsequent retry succeeded without application code changes.
+
+The exact root cause was not established.
+
+Recommended troubleshooting:
+
+1. Inspect Render logs for the underlying exception.
+2. Check Supabase project health and provider status.
+3. Confirm that the private PDF bucket is accessible.
+4. Retry PDF generation after service availability recovers.
+5. Verify invoice and credit note downloads.
+6. Investigate persistent failures before changing credentials or storage configuration.
+
+Do not make the PDF bucket public as a troubleshooting measure.
+
+## 12. Signed PDF Link Verification
+
+1. Generate fresh signed invoice and credit note download links.
+2. Confirm that valid links return HTTP 200 and application/pdf.
+3. Modify the signed token and confirm HTTP 403.
+4. Wait until the configured validity period has elapsed.
+5. Retry the original links and confirm HTTP 403.
+
+The default validity period is 900 seconds.
+
+Do not regenerate the links before the expiry test.
+
+Avoid recording complete signed tokens or credentials in public documentation.

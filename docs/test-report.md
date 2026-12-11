@@ -4,7 +4,7 @@
 
 Testing was performed using JUnit, Mockito, MockMvc, PostgreSQL and GitHub Actions. Live deployment verification was performed using PowerShell HTTP requests, Render and Supabase Storage.
 
-## 2. Automated Test Results
+## 2. Original Phase 1 Automated Test Results
 
 | Metric | Result |
 |---|---|
@@ -128,6 +128,7 @@ Relevant pull requests:
 
 - PR #13: Invoice numbering, credit notes and PDF storage.
 - PR #14: Deployment security and CSRF protection.
+- PR #27: Post-Phase 1 JaCoCo reporting and service coverage improvements.
 
 ## 8. Outstanding Verification
 
@@ -138,9 +139,9 @@ Relevant pull requests:
 - Live signed-link expiry.
 - Complete reconciliation and original acceptance-criteria review.
 
-## 9. Conclusion
+## 9. Original Phase 1 Conclusion
 
-All 69 tests in the recorded backend test run passed. Live testing also verified invoice issuance, immutability, linked credit notes and persistent cloud PDF storage.
+All 69 tests in the original Phase 1 backend test run passed. Subsequent testing increased the test suite to 95 passing tests, as documented in Section 10. Live testing also verified invoice issuance, immutability, linked credit notes and persistent cloud PDF storage.
 
 These results establish the tested functionality but do not constitute verification of every original project requirement.
 
