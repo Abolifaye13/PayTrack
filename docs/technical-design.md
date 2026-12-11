@@ -289,3 +289,23 @@ Each invoice carries a batch-linked credit hold. A customer with any invoice pas
 This client-specific rule is mapped to **FR-2.08**.
 
 At least one automated test or reproducible analysis must verify that a customer with an invoice more than 60 days past due cannot create a new pay-now link until a payment is allocated.
+
+
+## 17. Phase 2 Functional Requirements
+
+**Phase:** Payments and Reconciliation  
+**Target Release:** v2.0.0  
+**Reference:** PayTrack Phase 2 Requirements Document, Section 4.1, Page 3.
+
+All eight functional requirements are mandatory for Phase 2 acceptance.
+
+| ID | Requirement | Description |
+|---|---|---|
+| FR-2.01 | Payments | Record payments through bank transfers, cheques and online gateways, including reference numbers and value dates. |
+| FR-2.02 | Allocation | Allocate payments to one or multiple invoices using oldest-first or user-selected allocation. Support partial payments and on-account balances. |
+| FR-2.03 | Online payments | Generate invoice-specific pay-now links using a payment gateway in test mode. Verify webhook signatures and ensure idempotent processing. |
+| FR-2.04 | Bank statement import | Import CSV bank statements through background jobs. Match transactions using reference, amount and customer details, with a review queue for uncertain matches. |
+| FR-2.05 | Reminders | Schedule customer email reminders before, on and after the due date using a message queue. Pause reminders for disputed invoices. |
+| FR-2.06 | Customer portal | Provide customer login, invoice viewing, PDF downloads, online payments and dispute submission. |
+| FR-2.07 | Statements | Generate PDF statements of account for individual customers over selected periods. |
+| FR-2.08 | Client-specific requirement | Implement the assigned client's additional business rule and verify it through automated testing or reproducible analysis. Refer to Section 16 for the Kestrelmoor 60-day credit hold rule. |
