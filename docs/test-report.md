@@ -204,3 +204,40 @@ The 70% service instruction and line coverage target has been exceeded.
 Branch coverage and controller coverage remain areas for future improvement.
 
 This change introduces automated coverage reporting but does not enforce a minimum coverage threshold during the Maven build.
+
+
+## 11. Live Signed PDF Link Verification
+
+**Related issue:** #25
+
+**Date:** 11 December 2026
+
+**Environment:** Render deployment with Supabase S3-compatible storage.
+
+**Configured link expiry:** 900 seconds (15 minutes).
+
+### Verification Results
+
+| Test | Expected | Actual | Result |
+|---|---|---|---|
+| Valid invoice PDF link | 200 | 200 | PASS |
+| Valid credit note PDF link | 200 | 200 | PASS |
+| Tampered invoice PDF link | 403 | 403 | PASS |
+| Tampered credit note PDF link | 403 | 403 | PASS |
+| Expired invoice PDF link | 403 | 403 | PASS |
+| Expired credit note PDF link | 403 | 403 | PASS |
+
+### Verification Notes
+
+- Signed links were generated at approximately 10:49 PM IST.
+- Both valid downloads returned application/pdf.
+- Both modified links were rejected.
+- Both original links were rejected after expiry.
+- The invoice expiry request initially timed out but passed on retry at 11:22:11 PM IST.
+- An earlier S3 HTTP 500 error was resolved on retry without application code changes.
+- No production configuration or expiry duration was changed for this test.
+
+### Conclusion
+
+All six live signed PDF verification checks passed.
+Valid links permit PDF downloads, while tampered and expired links are rejected with HTTP 403.
