@@ -1,12 +1,19 @@
 
 package com.example.paytrack.service;
 
+import com.example.paytrack.entity.customer.Customer;
 import com.example.paytrack.entity.invoice.Invoice;
 import com.example.paytrack.entity.invoice.InvoiceLine;
 import com.example.paytrack.entity.milestone.JobMilestone;
+import com.example.paytrack.entity.payment.Payment;
+import com.example.paytrack.entity.payment.PaymentAllocation;
+
 import com.example.paytrack.repository.InvoiceLineRepository;
 import com.example.paytrack.repository.InvoiceRepository;
 import com.example.paytrack.repository.JobMilestoneRepository;
+import com.example.paytrack.repository.customer.CustomerRepository;
+import com.example.paytrack.repository.payment.PaymentRepository;
+import com.example.paytrack.repository.payment.PaymentAllocationRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,14 +31,25 @@ public class InvoiceService {
     private final GstCalculator gstCalculator;
     private final JobMilestoneRepository milestoneRepository;
 
+    private final CustomerRepository customerRepository;
+    private final PaymentRepository paymentRepository;
+    private final PaymentAllocationRepository allocationRepository;
+
     public InvoiceService(
             InvoiceRepository invoiceRepository,
             InvoiceLineRepository invoiceLineRepository,
-            JobMilestoneRepository milestoneRepository) {
+            JobMilestoneRepository milestoneRepository,
+            CustomerRepository customerRepository,
+            PaymentRepository paymentRepository,
+            PaymentAllocationRepository allocationRepository) {
 
         this.invoiceRepository = invoiceRepository;
         this.invoiceLineRepository = invoiceLineRepository;
         this.milestoneRepository = milestoneRepository;
+        this.customerRepository = customerRepository;
+        this.paymentRepository = paymentRepository;
+        this.allocationRepository = allocationRepository;
+
         this.calculator = new InvoiceLineCalculator();
         this.gstCalculator = new GstCalculator();
     }
@@ -48,9 +66,99 @@ public class InvoiceService {
                     "Only draft invoices can be issued");
         }
 
+        if (invoice.getCustomer() == null
+                || invoice.getCustomer().getId() == null) {
+            throw new IllegalArgumentException(
+                    "Invoice customer is required");
+        }
+
+        if (invoice.getOrganisation() == null
+                || invoice.getOrganisation().getId() == null) {
+            throw new IllegalArgumentException(
+                    "Invoice organisation is required");
+        }
+
+        // Lock customer to prevent concurrent credit consumption.
+        Customer customer = customerRepository
+                .findByIdAndOrganisation_IdForUpdate(
+                        invoice.getCustomer().getId(),
+                        invoice.getOrganisation().getId())
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Customer not found"));
+
+        invoice.setCustomer(customer);
         invoice.setStatus("ISSUED");
 
-        return invoiceRepository.save(invoice);
+        Invoice issuedInvoice = invoiceRepository.save(invoice);
+
+        // Automatically consume available prepaid balance.
+        applyPrepaidBalance(issuedInvoice);
+
+        return issuedInvoice;
+    }
+
+    private void applyPrepaidBalance(Invoice invoice) {
+
+        BigDecimal alreadyAllocated =
+                allocationRepository.getTotalAllocatedForInvoice(
+                        invoice.getId(),
+                        invoice.getOrganisation().getId());
+
+        if (alreadyAllocated == null) {
+            alreadyAllocated = BigDecimal.ZERO;
+        }
+
+        BigDecimal outstanding =
+                invoice.getTotalAmount().subtract(alreadyAllocated);
+
+        if (outstanding.compareTo(BigDecimal.ZERO) <= 0) {
+            return;
+        }
+
+        List<Payment> prepaidPayments =
+                paymentRepository
+                        .findByCustomer_IdAndOrganisation_IdAndUnallocatedAmountGreaterThanOrderByValueDateAscIdAsc(
+                                invoice.getCustomer().getId(),
+                                invoice.getOrganisation().getId(),
+                                BigDecimal.ZERO);
+
+        for (Payment payment : prepaidPayments) {
+
+            if (outstanding.compareTo(BigDecimal.ZERO) <= 0) {
+                break;
+            }
+
+            // Do not mix different currencies.
+            if (!payment.getCurrency().equalsIgnoreCase(
+                    invoice.getCurrency())) {
+                continue;
+            }
+
+            BigDecimal available = payment.getUnallocatedAmount();
+
+            if (available == null
+                    || available.compareTo(BigDecimal.ZERO) <= 0) {
+                continue;
+            }
+
+            BigDecimal allocationAmount =
+                    available.min(outstanding);
+
+            PaymentAllocation allocation = new PaymentAllocation();
+            allocation.setPayment(payment);
+            allocation.setInvoice(invoice);
+            allocation.setAmount(allocationAmount);
+
+            allocationRepository.save(allocation);
+
+            // Reduce the original payment's prepaid balance.
+            payment.setUnallocatedAmount(
+                    available.subtract(allocationAmount));
+
+            paymentRepository.save(payment);
+
+            outstanding = outstanding.subtract(allocationAmount);
+        }
     }
 
     @Transactional
@@ -73,7 +181,6 @@ public class InvoiceService {
                     "Invoice details are required");
         }
 
-        // Preserve invoice identity and organisation.
         existingInvoice.setInvoiceNumber(
                 updatedInvoice.getInvoiceNumber());
 
@@ -95,17 +202,14 @@ public class InvoiceService {
         existingInvoice.setBillingPeriod(
                 updatedInvoice.getBillingPeriod());
 
-        // createDraft will validate and resolve the milestone.
         existingInvoice.setMilestone(
                 updatedInvoice.getMilestone());
 
-        // Delete old invoice lines before adding updated lines.
         List<InvoiceLine> existingLines =
                 invoiceLineRepository.findByInvoice_Id(invoiceId);
 
         invoiceLineRepository.deleteAll(existingLines);
 
-        // Recalculate invoice values and save updated lines.
         return createDraft(existingInvoice, updatedLines);
     }
 
@@ -142,7 +246,6 @@ public class InvoiceService {
                     "Retention percentage must be between 0 and 100");
         }
 
-        // Validate milestone, if invoice is linked to one.
         if (invoice.getMilestone() != null) {
 
             Long milestoneId = invoice.getMilestone().getId();
@@ -175,9 +278,7 @@ public class InvoiceService {
 
         String invoiceCurrency = invoice.getCurrency();
 
-        if (invoiceCurrency == null
-                || invoiceCurrency.isBlank()) {
-
+        if (invoiceCurrency == null || invoiceCurrency.isBlank()) {
             throw new IllegalArgumentException(
                     "Invoice currency is required");
         }
@@ -214,21 +315,18 @@ public class InvoiceService {
 
             if (quantity == null
                     || quantity.compareTo(BigDecimal.ZERO) <= 0) {
-
                 throw new IllegalArgumentException(
                         "Quantity must be greater than zero");
             }
 
             if (unitPrice == null
                     || unitPrice.compareTo(BigDecimal.ZERO) < 0) {
-
                 throw new IllegalArgumentException(
                         "Unit price cannot be negative");
             }
 
             if (discount == null
                     || discount.compareTo(BigDecimal.ZERO) < 0) {
-
                 throw new IllegalArgumentException(
                         "Discount cannot be negative");
             }
@@ -237,7 +335,6 @@ public class InvoiceService {
                     || gstRate.compareTo(BigDecimal.ZERO) < 0
                     || gstRate.compareTo(
                             new BigDecimal("100")) > 0) {
-
                 throw new IllegalArgumentException(
                         "GST rate must be between 0 and 100");
             }
@@ -245,21 +342,17 @@ public class InvoiceService {
             if (line.getCurrency() == null
                     || !invoiceCurrency.equalsIgnoreCase(
                             line.getCurrency())) {
-
                 throw new IllegalArgumentException(
                         "Invoice line currency must match invoice currency");
             }
 
-            BigDecimal grossAmount =
-                    quantity.multiply(unitPrice);
+            BigDecimal grossAmount = quantity.multiply(unitPrice);
 
             if (discount.compareTo(grossAmount) > 0) {
                 throw new IllegalArgumentException(
                         "Discount cannot exceed line amount");
             }
 
-            // Recalculate line total on the server.
-            // Ignore any total sent by the client.
             BigDecimal lineTotal =
                     calculator.calculateLineTotal(
                             quantity,
@@ -274,7 +367,6 @@ public class InvoiceService {
 
             subtotal = subtotal.add(lineTotal);
 
-            // Calculate GST separately for each invoice line.
             GstCalculator.TaxResult tax =
                     gstCalculator.calculate(
                             lineTotal,
@@ -286,24 +378,16 @@ public class InvoiceService {
             igstAmount = igstAmount.add(tax.igst());
         }
 
-        subtotal = subtotal.setScale(
-                2, RoundingMode.HALF_UP);
-
-        cgstAmount = cgstAmount.setScale(
-                2, RoundingMode.HALF_UP);
-
-        sgstAmount = sgstAmount.setScale(
-                2, RoundingMode.HALF_UP);
-
-        igstAmount = igstAmount.setScale(
-                2, RoundingMode.HALF_UP);
+        subtotal = subtotal.setScale(2, RoundingMode.HALF_UP);
+        cgstAmount = cgstAmount.setScale(2, RoundingMode.HALF_UP);
+        sgstAmount = sgstAmount.setScale(2, RoundingMode.HALF_UP);
+        igstAmount = igstAmount.setScale(2, RoundingMode.HALF_UP);
 
         BigDecimal taxAmount = cgstAmount
                 .add(sgstAmount)
                 .add(igstAmount)
                 .setScale(2, RoundingMode.HALF_UP);
 
-        // Retention is calculated on subtotal before GST.
         BigDecimal retainedAmount = subtotal
                 .multiply(retentionPercentage)
                 .divide(
@@ -311,7 +395,6 @@ public class InvoiceService {
                         2,
                         RoundingMode.HALF_UP);
 
-        // Amount payable = subtotal + GST - retention.
         BigDecimal totalAmount = subtotal
                 .add(taxAmount)
                 .subtract(retainedAmount)
@@ -327,11 +410,8 @@ public class InvoiceService {
         invoice.setTotalAmount(totalAmount);
         invoice.setStatus("DRAFT");
 
-        // Save invoice first.
-        Invoice savedInvoice =
-                invoiceRepository.save(invoice);
+        Invoice savedInvoice = invoiceRepository.save(invoice);
 
-        // Save invoice lines with recalculated totals.
         for (InvoiceLine line : lines) {
             line.setInvoice(savedInvoice);
         }

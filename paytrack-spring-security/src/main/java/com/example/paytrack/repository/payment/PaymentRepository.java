@@ -14,6 +14,12 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     List<Payment> findByCustomer_IdAndOrganisation_Id(Long customerId, Long organisationId);
 
+    List<Payment> findByCustomer_IdAndOrganisation_IdAndUnallocatedAmountGreaterThanOrderByValueDateAscIdAsc(
+            Long customerId,
+            Long organisationId,
+            java.math.BigDecimal amount
+    );
+
     Optional<Payment> findByGatewayEventId(String gatewayEventId);
 
     Optional<Payment> findByIdempotencyKeyAndOrganisation_Id(
