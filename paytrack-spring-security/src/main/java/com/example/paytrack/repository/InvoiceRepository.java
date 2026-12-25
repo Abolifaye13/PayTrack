@@ -52,10 +52,20 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
               AND i.dueDate < :cutoffDate
               AND i.status = 'ISSUED'
               AND (
-                  i.totalAmount - COALESCE(
+                  i.totalAmount
+                  - COALESCE(
                       (SELECT SUM(a.amount)
                        FROM PaymentAllocation a
-                       WHERE a.invoice.id = i.id),
+                       WHERE a.invoice.id = i.id
+                         AND a.payment.organisation.id = :organisationId),
+                      0
+                  )
+                  - COALESCE(
+                      (SELECT SUM(cn.amount)
+                       FROM CreditNote cn
+                       WHERE cn.invoice.id = i.id
+                         AND cn.organisation.id = :organisationId
+                         AND cn.status = 'ISSUED'),
                       0
                   )
               ) > 0
