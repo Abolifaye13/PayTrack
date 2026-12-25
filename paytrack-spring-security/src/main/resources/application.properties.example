@@ -1,4 +1,3 @@
-
 spring.application.name=paytrack
 
 spring.datasource.url=${SPRING_DATASOURCE_URL}
@@ -18,7 +17,7 @@ paytrack.invoice.pdf-storage=${PAYTRACK_INVOICE_PDF_STORAGE:./private-invoice-pd
 
 # Signed download link configuration
 paytrack.invoice.link-expiry-seconds=${PAYTRACK_INVOICE_LINK_EXPIRY_SECONDS:900}
-paytrack.invoice.download-secret=${PAYTRACK_INVOICE_DOWNLOAD_SECRET}
+paytrack.invoice.download-secret=${PAYTRACK_INVOICE_DOWNLOAD_SECRET:${INVOICE_DOWNLOAD_SECRET}}
 
 # S3-compatible object storage
 paytrack.s3.endpoint=${PAYTRACK_S3_ENDPOINT:}

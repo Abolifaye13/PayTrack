@@ -1,11 +1,13 @@
 package com.example.paytrack.service;
 
 import com.example.paytrack.entity.Organisation;
+import com.example.paytrack.entity.customer.Customer;
 import com.example.paytrack.entity.invoice.Invoice;
 import com.example.paytrack.entity.invoice.InvoiceLine;
 import com.example.paytrack.entity.milestone.JobMilestone;
 import com.example.paytrack.repository.InvoiceRepository;
 import com.example.paytrack.repository.OrganisationRepository;
+import com.example.paytrack.repository.customer.CustomerRepository;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +33,9 @@ class MilestoneServiceTest {
 
     @Autowired
     private OrganisationRepository organisationRepository;
+
+    @Autowired
+    private CustomerRepository customerRepository;
 
     private Organisation createOrganisation() {
 
@@ -58,9 +63,16 @@ class MilestoneServiceTest {
             Organisation organisation,
             JobMilestone milestone) {
 
+        Customer customer = new Customer();
+        customer.setName("Milestone Test Customer");
+        customer.setEmail("milestone-" + UUID.randomUUID() + "@test.com");
+        customer.setOrganisation(organisation);
+        customer = customerRepository.saveAndFlush(customer);
+
         Invoice invoice = new Invoice();
 
         invoice.setOrganisation(organisation);
+        invoice.setCustomer(customer);
         invoice.setCurrency("INR");
         invoice.setSupplierState("Maharashtra");
         invoice.setCustomerState("Maharashtra");

@@ -1,10 +1,12 @@
 package com.example.paytrack.service;
 
 import com.example.paytrack.entity.Organisation;
+import com.example.paytrack.entity.customer.Customer;
 import com.example.paytrack.entity.invoice.Invoice;
 import com.example.paytrack.entity.invoice.InvoiceLine;
 import com.example.paytrack.entity.invoice.CreditNote;
 import com.example.paytrack.repository.OrganisationRepository;
+import com.example.paytrack.repository.customer.CustomerRepository;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +31,9 @@ class CreditNoteServiceTest {
     @Autowired
     private OrganisationRepository organisationRepository;
 
+    @Autowired
+    private CustomerRepository customerRepository;
+
     private Organisation createOrganisation() {
 
         Organisation organisation = new Organisation();
@@ -43,10 +48,17 @@ class CreditNoteServiceTest {
             Organisation organisation,
             boolean issue) {
 
+        Customer customer = new Customer();
+        customer.setName("Credit Note Test Customer");
+        customer.setEmail("credit-note-" + UUID.randomUUID() + "@test.com");
+        customer.setOrganisation(organisation);
+        customer = customerRepository.saveAndFlush(customer);
+
         Invoice invoice = new Invoice();
 
         invoice.setInvoiceNumber("DRAFT-" + UUID.randomUUID());
         invoice.setOrganisation(organisation);
+        invoice.setCustomer(customer);
         invoice.setCurrency("INR");
         invoice.setSupplierState("Maharashtra");
         invoice.setCustomerState("Maharashtra");

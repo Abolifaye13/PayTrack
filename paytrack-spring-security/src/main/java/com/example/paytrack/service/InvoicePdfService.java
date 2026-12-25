@@ -1,4 +1,3 @@
-
 package com.example.paytrack.service;
 
 import com.example.paytrack.entity.invoice.Invoice;
@@ -24,7 +23,6 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.Base64;
 import java.util.List;
-import java.util.Optional;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -92,6 +90,13 @@ public class InvoicePdfService {
 
         List<InvoiceLine> lines =
                 invoiceLineRepository.findByInvoice_Id(invoiceId);
+
+        // Prevent generating an empty invoice PDF.
+        if (lines == null || lines.isEmpty()) {
+            throw new IllegalStateException(
+                    "Cannot generate invoice PDF without invoice lines"
+            );
+        }
 
         byte[] pdfBytes = createPdf(invoice, lines);
 

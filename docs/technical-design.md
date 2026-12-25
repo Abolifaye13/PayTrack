@@ -1,4 +1,4 @@
-﻿# PayTrack - Technical Design
+# PayTrack - Technical Design
 
 ## 1. Objective
 
@@ -293,8 +293,8 @@ At least one automated test or reproducible analysis must verify that a customer
 
 ## 17. Phase 2 Functional Requirements
 
-**Phase:** Payments and Reconciliation  
-**Target Release:** v2.0.0  
+**Phase:** Payments and Reconciliation
+**Target Release:** v2.0.0
 **Reference:** PayTrack Phase 2 Requirements Document, Section 4.1, Page 3.
 
 All eight functional requirements are mandatory for Phase 2 acceptance.

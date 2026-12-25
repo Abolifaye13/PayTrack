@@ -1,9 +1,11 @@
 package com.example.paytrack.controller;
 
 import com.example.paytrack.entity.Organisation;
+import com.example.paytrack.entity.customer.Customer;
 import com.example.paytrack.entity.invoice.Invoice;
 import com.example.paytrack.entity.invoice.InvoiceLine;
 import com.example.paytrack.repository.OrganisationRepository;
+import com.example.paytrack.repository.customer.CustomerRepository;
 import com.example.paytrack.service.InvoiceService;
 import com.example.paytrack.service.InvoiceNumberSeriesService;
 
@@ -42,6 +44,9 @@ class InvoicePrefixApiTest {
 
     @Autowired
     private OrganisationRepository organisationRepository;
+
+    @Autowired
+    private CustomerRepository customerRepository;
 
     @Autowired
     private InvoiceService invoiceService;
@@ -116,9 +121,16 @@ class InvoicePrefixApiTest {
     private Invoice createIssuedInvoice(
             Organisation organisation) {
 
+        Customer customer = new Customer();
+        customer.setName("Prefix Test Customer");
+        customer.setEmail("prefix-" + UUID.randomUUID() + "@test.com");
+        customer.setOrganisation(organisation);
+        customer = customerRepository.saveAndFlush(customer);
+
         Invoice invoice = new Invoice();
 
         invoice.setOrganisation(organisation);
+        invoice.setCustomer(customer);
         invoice.setCurrency("INR");
         invoice.setSupplierState("Maharashtra");
         invoice.setCustomerState("Maharashtra");

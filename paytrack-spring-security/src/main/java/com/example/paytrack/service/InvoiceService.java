@@ -4,9 +4,15 @@ package com.example.paytrack.service;
 import com.example.paytrack.entity.invoice.Invoice;
 import com.example.paytrack.entity.invoice.InvoiceLine;
 import com.example.paytrack.entity.milestone.JobMilestone;
+import com.example.paytrack.entity.customer.Customer;
+import com.example.paytrack.entity.payment.Payment;
+import com.example.paytrack.entity.payment.PaymentAllocation;
 import com.example.paytrack.repository.InvoiceLineRepository;
 import com.example.paytrack.repository.InvoiceRepository;
 import com.example.paytrack.repository.JobMilestoneRepository;
+import com.example.paytrack.repository.customer.CustomerRepository;
+import com.example.paytrack.repository.payment.PaymentRepository;
+import com.example.paytrack.repository.payment.PaymentAllocationRepository;
 
 
 import org.springframework.stereotype.Service;
@@ -26,17 +32,26 @@ public class InvoiceService {
         private final GstCalculator gstCalculator;
         private final JobMilestoneRepository milestoneRepository;
         private final InvoiceNumberSeriesService invoiceNumberSeriesService;
+        private final CustomerRepository customerRepository;
+        private final PaymentRepository paymentRepository;
+        private final PaymentAllocationRepository allocationRepository;
 
         public InvoiceService(
                         InvoiceRepository invoiceRepository,
                         InvoiceLineRepository invoiceLineRepository,
                         JobMilestoneRepository milestoneRepository,
-                        InvoiceNumberSeriesService invoiceNumberSeriesService) {
+                        InvoiceNumberSeriesService invoiceNumberSeriesService,
+                        CustomerRepository customerRepository,
+                        PaymentRepository paymentRepository,
+                        PaymentAllocationRepository allocationRepository) {
 
                 this.invoiceRepository = invoiceRepository;
                 this.invoiceLineRepository = invoiceLineRepository;
                 this.milestoneRepository = milestoneRepository;
                 this.invoiceNumberSeriesService = invoiceNumberSeriesService;
+                this.customerRepository = customerRepository;
+                this.paymentRepository = paymentRepository;
+                this.allocationRepository = allocationRepository;
                 this.calculator = new InvoiceLineCalculator();
                 this.gstCalculator = new GstCalculator();
         }
@@ -48,9 +63,24 @@ public class InvoiceService {
                                 .orElseThrow(() -> new IllegalArgumentException("Invoice not found"));
 
                 if (!"DRAFT".equals(invoice.getStatus())) {
-                        throw new IllegalStateException(
-                                        "Only draft invoices can be issued");
+                        throw new IllegalStateException("Only draft invoices can be issued");
                 }
+
+                if (invoice.getCustomer() == null || invoice.getCustomer().getId() == null) {
+                        throw new IllegalArgumentException("Invoice customer is required");
+                }
+
+                if (invoice.getOrganisation() == null || invoice.getOrganisation().getId() == null) {
+                        throw new IllegalArgumentException("Invoice organisation is required");
+                }
+
+                Customer customer = customerRepository
+                                .findByIdAndOrganisation_IdForUpdate(
+                                                invoice.getCustomer().getId(),
+                                                invoice.getOrganisation().getId())
+                                .orElseThrow(() -> new IllegalArgumentException("Customer not found"));
+
+                invoice.setCustomer(customer);
 
                 String invoiceNumber = invoiceNumberSeriesService.generateNextNumber(
                                 invoice.getOrganisation().getId());
@@ -58,7 +88,66 @@ public class InvoiceService {
                 invoice.setInvoiceNumber(invoiceNumber);
                 invoice.setStatus("ISSUED");
 
-                return invoiceRepository.save(invoice);
+                Invoice issuedInvoice = invoiceRepository.save(invoice);
+
+                applyPrepaidBalance(issuedInvoice);
+
+                return issuedInvoice;
+        }
+
+        private void applyPrepaidBalance(Invoice invoice) {
+
+                BigDecimal alreadyAllocated =
+                                allocationRepository.getTotalAllocatedForInvoice(
+                                                invoice.getId(),
+                                                invoice.getOrganisation().getId());
+
+                if (alreadyAllocated == null) {
+                        alreadyAllocated = BigDecimal.ZERO;
+                }
+
+                BigDecimal outstanding = invoice.getTotalAmount().subtract(alreadyAllocated);
+
+                if (outstanding.compareTo(BigDecimal.ZERO) <= 0) {
+                        return;
+                }
+
+                List<Payment> prepaidPayments = paymentRepository
+                                .findByCustomer_IdAndOrganisation_IdAndUnallocatedAmountGreaterThanOrderByValueDateAscIdAsc(
+                                                invoice.getCustomer().getId(),
+                                                invoice.getOrganisation().getId(),
+                                                BigDecimal.ZERO);
+
+                for (Payment payment : prepaidPayments) {
+
+                        if (outstanding.compareTo(BigDecimal.ZERO) <= 0) {
+                                break;
+                        }
+
+                        if (!payment.getCurrency().equalsIgnoreCase(invoice.getCurrency())) {
+                                continue;
+                        }
+
+                        BigDecimal available = payment.getUnallocatedAmount();
+
+                        if (available == null || available.compareTo(BigDecimal.ZERO) <= 0) {
+                                continue;
+                        }
+
+                        BigDecimal allocationAmount = available.min(outstanding);
+
+                        PaymentAllocation allocation = new PaymentAllocation();
+                        allocation.setPayment(payment);
+                        allocation.setInvoice(invoice);
+                        allocation.setAmount(allocationAmount);
+
+                        allocationRepository.save(allocation);
+
+                        payment.setUnallocatedAmount(available.subtract(allocationAmount));
+                        paymentRepository.save(payment);
+
+                        outstanding = outstanding.subtract(allocationAmount);
+                }
         }
 
         @Transactional
