@@ -38,6 +38,20 @@ class InvoiceReconciliationTest {
 
     @Autowired
     private EntityManager entityManager;
+    @Autowired
+    private com.example.paytrack.repository.customer.CustomerRepository customerRepository;
+
+    @Autowired
+    private com.example.paytrack.repository.payment.PaymentAllocationRepository allocationRepository;
+
+    @Autowired
+    private com.example.paytrack.repository.CreditNoteRepository creditNoteRepository;
+
+    @Autowired
+    private PaymentService paymentService;
+
+    @Autowired
+    private CreditNoteService creditNoteService;
 
     @Test
     void invoiceTotalsReconcileWithPersistedLinesTaxAndRetention() {
@@ -143,5 +157,103 @@ class InvoiceReconciliationTest {
                 0,
                 grossAmount.compareTo(reconciledAmount),
                 "Invoice should reconcile after being persisted and reloaded");
+    }
+
+    @Test
+    void customerBalanceReconcilesAfterPaymentAndCredit() {
+
+        Organisation organisation = new Organisation();
+        organisation.setName("Customer-Reconciliation-" + UUID.randomUUID());
+        Organisation savedOrganisation =
+                organisationRepository.saveAndFlush(organisation);
+
+        com.example.paytrack.entity.customer.Customer customer =
+                new com.example.paytrack.entity.customer.Customer();
+        customer.setName("Reconciliation Customer");
+        customer.setOrganisation(savedOrganisation);
+        customer = customerRepository.saveAndFlush(customer);
+
+        Invoice invoice = new Invoice();
+        invoice.setOrganisation(savedOrganisation);
+        invoice.setCustomer(customer);
+        invoice.setCurrency("INR");
+        invoice.setSupplierState("Maharashtra");
+        invoice.setCustomerState("Maharashtra");
+        invoice.setRetentionPercentage(BigDecimal.ZERO);
+
+        InvoiceLine line = new InvoiceLine();
+        line.setQuantity(new BigDecimal("1"));
+        line.setUnitPrice(new BigDecimal("1000.00"));
+        line.setDiscount(new BigDecimal("100.00"));
+        line.setGstRate(new BigDecimal("18.00"));
+        line.setCurrency("INR");
+
+        Invoice draft = invoiceService.createDraft(invoice, List.of(line));
+
+        assertEquals(0,
+                new BigDecimal("1062.00").compareTo(draft.getTotalAmount()));
+
+        Invoice issuedInvoice = invoiceService.issueInvoice(draft.getId());
+
+        paymentService.createPayment(
+                UUID.randomUUID().toString(),
+                customer.getId(),
+                savedOrganisation.getId(),
+                new BigDecimal("400.00"),
+                "INR",
+                java.time.LocalDate.now(),
+                java.time.LocalDate.now(),
+                com.example.paytrack.entity.payment.PaymentMethod.BANK_TRANSFER,
+                "RECON-PAYMENT-" + UUID.randomUUID()
+        );
+
+        creditNoteService.createCreditNote(
+                issuedInvoice.getId(),
+                savedOrganisation.getId(),
+                new BigDecimal("100.00"),
+                "INR",
+                "Customer balance reconciliation test"
+        );
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Invoice persistedInvoice = invoiceRepository
+                .findById(issuedInvoice.getId())
+                .orElseThrow();
+
+        BigDecimal allocatedPayments = allocationRepository
+                .findByInvoice_IdAndPayment_Organisation_Id(
+                        persistedInvoice.getId(),
+                        savedOrganisation.getId())
+                .stream()
+                .map(com.example.paytrack.entity.payment.PaymentAllocation::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal issuedCredits = creditNoteRepository
+                .findAllByInvoice_IdAndOrganisation_Id(
+                        persistedInvoice.getId(),
+                        savedOrganisation.getId())
+                .stream()
+                .filter(note -> "ISSUED".equalsIgnoreCase(note.getStatus()))
+                .map(com.example.paytrack.entity.invoice.CreditNote::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal customerBalance = persistedInvoice.getTotalAmount()
+                .subtract(allocatedPayments)
+                .subtract(issuedCredits);
+
+        assertEquals(0, new BigDecimal("1062.00")
+                .compareTo(persistedInvoice.getTotalAmount()));
+
+        assertEquals(0, new BigDecimal("400.00")
+                .compareTo(allocatedPayments));
+
+        assertEquals(0, new BigDecimal("100.00")
+                .compareTo(issuedCredits));
+
+        assertEquals(0, new BigDecimal("562.00")
+                .compareTo(customerBalance),
+                "Customer balance must equal invoices minus allocated payments and issued credits");
     }
 }

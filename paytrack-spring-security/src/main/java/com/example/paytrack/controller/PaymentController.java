@@ -2,9 +2,11 @@ package com.example.paytrack.controller;
 
 import com.example.paytrack.entity.payment.Payment;
 import com.example.paytrack.entity.payment.PaymentMethod;
-import com.example.paytrack.entity.AppUser;
 import com.example.paytrack.repository.AppUserRepository;
+import com.example.paytrack.repository.customer.CustomerRepository;
+import com.example.paytrack.service.CustomerPaymentHoldService;
 import com.example.paytrack.service.PaymentService;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -20,12 +22,59 @@ public class PaymentController {
 
     private final PaymentService paymentService;
     private final AppUserRepository appUserRepository;
+    private final CustomerRepository customerRepository;
+    private final CustomerPaymentHoldService paymentHoldService;
 
     public PaymentController(
             PaymentService paymentService,
-            AppUserRepository appUserRepository) {
+            AppUserRepository appUserRepository,
+            CustomerRepository customerRepository,
+            CustomerPaymentHoldService paymentHoldService) {
         this.paymentService = paymentService;
         this.appUserRepository = appUserRepository;
+        this.customerRepository = customerRepository;
+        this.paymentHoldService = paymentHoldService;
+    }
+
+    @GetMapping("/pay-now-eligibility")
+    public ResponseEntity<?> checkPayNowEligibility(
+            @RequestParam Long customerId,
+            Authentication authentication) {
+
+        if (customerId == null || customerId <= 0) {
+            return ResponseEntity.badRequest().body(
+                    Map.of("error", "A valid customerId is required"));
+        }
+
+        var user = appUserRepository.findByEmail(authentication.getName())
+                .orElse(null);
+
+        if (user == null || user.getOrganisation() == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
+                    Map.of("error", "Authenticated organisation could not be determined"));
+        }
+
+        Long organisationId = user.getOrganisation().getId();
+
+        boolean customerExists = customerRepository
+                .findByIdAndOrganisation_Id(customerId, organisationId)
+                .isPresent();
+
+        if (!customerExists) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                    Map.of("error", "Customer not found"));
+        }
+
+        boolean onHold = paymentHoldService.isPaymentHoldActive(
+                customerId, organisationId);
+
+        return ResponseEntity.ok(Map.of(
+                "eligible", !onHold,
+                "onHold", onHold,
+                "reason", onHold
+                        ? "Customer has an invoice more than 60 days past due."
+                        : ""
+        ));
     }
 
     @PostMapping
