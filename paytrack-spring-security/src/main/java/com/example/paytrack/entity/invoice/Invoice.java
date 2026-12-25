@@ -1,6 +1,7 @@
 package com.example.paytrack.entity.invoice;
 
 import com.example.paytrack.entity.Organisation;
+import com.example.paytrack.entity.customer.Customer;
 import com.example.paytrack.entity.milestone.JobMilestone;
 import jakarta.persistence.*;
 
@@ -23,7 +24,7 @@ public class Invoice {
     @Column(name = "billing_period")
     private LocalDate billingPeriod;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false)
     private String invoiceNumber;
 
     @Column(nullable = false, precision = 12, scale = 2)
@@ -65,8 +66,14 @@ public class Invoice {
     @Column(nullable = false)
     private String status;
 
+    @Column(name = "due_date")
+    private LocalDate dueDate;
     @Column(name = "created_at")
     private LocalDateTime createdAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "customer_id")
+    private Customer customer;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "organisation_id", nullable = false)
@@ -218,12 +225,27 @@ public class Invoice {
         this.status = status;
     }
 
+    public LocalDate getDueDate() {
+        return dueDate;
+    }
+
+    public void setDueDate(LocalDate dueDate) {
+        this.dueDate = dueDate;
+    }
     public LocalDateTime getCreatedAt() {
         return createdAt;
     }
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public Customer getCustomer() {
+        return customer;
+    }
+
+    public void setCustomer(Customer customer) {
+        this.customer = customer;
     }
 
     public Organisation getOrganisation() {

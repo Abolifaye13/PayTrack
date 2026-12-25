@@ -1,4 +1,3 @@
-
 package com.example.paytrack.service;
 
 import com.example.paytrack.entity.Organisation;
@@ -109,9 +108,10 @@ class InvoiceServiceTest {
 
         Long invoiceId = createdInvoice.getId();
         BigDecimal originalAmount = createdInvoice.getTotalAmount();
-        String originalInvoiceNumber = createdInvoice.getInvoiceNumber();
 
-        invoiceService.issueInvoice(invoiceId);
+        // Issue the invoice before capturing its generated invoice number.
+        Invoice issuedInvoice = invoiceService.issueInvoice(invoiceId);
+        String originalInvoiceNumber = issuedInvoice.getInvoiceNumber();
 
         Invoice changedInvoice = new Invoice();
         changedInvoice.setInvoiceNumber("CHANGED-INVOICE");
@@ -142,10 +142,12 @@ class InvoiceServiceTest {
                 .findById(invoiceId)
                 .orElseThrow();
 
-        assertEquals(originalInvoiceNumber,
+        assertEquals(
+                originalInvoiceNumber,
                 persistedInvoice.getInvoiceNumber());
 
-        assertEquals(0,
+        assertEquals(
+                0,
                 originalAmount.compareTo(persistedInvoice.getTotalAmount()));
 
         assertEquals("ISSUED", persistedInvoice.getStatus());
@@ -175,14 +177,16 @@ class InvoiceServiceTest {
                 "ADVANCE-TEST-001"
         );
 
-        assertEquals(0,
+        assertEquals(
+                0,
                 new BigDecimal("500.00").compareTo(
                         payment.getUnallocatedAmount()));
 
         Invoice invoice =
                 createDraftInvoice(savedOrganisation, customer);
 
-        assertEquals(0,
+        assertEquals(
+                0,
                 new BigDecimal("1000.00").compareTo(
                         invoice.getTotalAmount()));
 
@@ -201,11 +205,13 @@ class InvoiceServiceTest {
 
         assertEquals(1, allocations.size());
 
-        assertEquals(0,
+        assertEquals(
+                0,
                 new BigDecimal("500.00").compareTo(
                         allocations.get(0).getAmount()));
 
-        assertEquals(0,
+        assertEquals(
+                0,
                 BigDecimal.ZERO.compareTo(
                         persistedPayment.getUnallocatedAmount()));
 
@@ -214,7 +220,8 @@ class InvoiceServiceTest {
                         invoice.getId(),
                         savedOrganisation.getId());
 
-        assertEquals(0,
+        assertEquals(
+                0,
                 new BigDecimal("500.00").compareTo(totalAllocated));
 
         assertTrue(

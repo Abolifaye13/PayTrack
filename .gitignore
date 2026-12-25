@@ -22,3 +22,6 @@ Thumbs.db
 !customer-crud-gstin/src/main/resources/application.properties
 /customer-crud-gstin/postman/
 /customer-crud-gstin/.postman/
+
+# Private invoice PDF storage
+**/private-invoice-pdfs/
