@@ -102,4 +102,43 @@ class BankStatementMatchingServiceTest {
 
         assertEquals(MatchingStatus.UNMATCHED, result.status());
     }
+
+    @Test
+    void repeatedTransactionIdReturnsDuplicate() {
+        BankStatementLine first = new BankStatementLine(
+                "TXN-005", LocalDate.of(2026, 12, 20),
+                new BigDecimal("1000.00"), "INR", "REF-005"
+        );
+
+        BankStatementLine second = new BankStatementLine(
+                "TXN-005", LocalDate.of(2026, 12, 20),
+                new BigDecimal("1000.00"), "INR", "REF-005"
+        );
+
+        List<StatementMatchResult> results =
+                service.matchAll(List.of(first, second), List.of());
+
+        assertEquals(2, results.size());
+        assertEquals(MatchingStatus.UNMATCHED, results.get(0).status());
+        assertEquals(MatchingStatus.DUPLICATE, results.get(1).status());
+    }
+
+    @Test
+    void differentTransactionIdsAreProcessedNormally() {
+        BankStatementLine first = new BankStatementLine(
+                "TXN-006", LocalDate.of(2026, 12, 20),
+                new BigDecimal("1000.00"), "INR", "REF-006"
+        );
+
+        BankStatementLine second = new BankStatementLine(
+                "TXN-007", LocalDate.of(2026, 12, 20),
+                new BigDecimal("1000.00"), "INR", "REF-006"
+        );
+
+        List<StatementMatchResult> results =
+                service.matchAll(List.of(first, second), List.of());
+
+        assertEquals(MatchingStatus.UNMATCHED, results.get(0).status());
+        assertEquals(MatchingStatus.UNMATCHED, results.get(1).status());
+    }
 }

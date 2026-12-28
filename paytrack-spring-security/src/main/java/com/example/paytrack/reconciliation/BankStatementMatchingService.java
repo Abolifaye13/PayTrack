@@ -56,4 +56,32 @@ public class BankStatementMatchingService {
                 "Unique payment matched successfully"
         );
     }
+
+    public List<StatementMatchResult> matchAll(
+            List<BankStatementLine> statementLines,
+            List<PaymentCandidate> paymentCandidates
+    ) {
+        Objects.requireNonNull(statementLines, "Statement lines are required");
+        Objects.requireNonNull(paymentCandidates, "Payment candidates are required");
+
+        java.util.Set<String> seenTransactionIds = new java.util.HashSet<>();
+        List<StatementMatchResult> results = new java.util.ArrayList<>();
+
+        for (BankStatementLine line : statementLines) {
+            Objects.requireNonNull(line, "Statement line cannot be null");
+
+            if (!seenTransactionIds.add(line.transactionId())) {
+                results.add(new StatementMatchResult(
+                        line.transactionId(),
+                        MatchingStatus.DUPLICATE,
+                        null,
+                        "Duplicate transaction ID detected in statement batch"
+                ));
+            } else {
+                results.add(match(line, paymentCandidates));
+            }
+        }
+
+        return List.copyOf(results);
+    }
 }
