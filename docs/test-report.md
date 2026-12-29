@@ -241,3 +241,48 @@ This change introduces automated coverage reporting but does not enforce a minim
 
 All six live signed PDF verification checks passed.
 Valid links permit PDF downloads, while tampered and expired links are rejected with HTTP 403.
+
+## Phase 2 - Reconciliation, Load and Security Evidence
+
+### Bank Statement Matching Evaluation
+- Seeded statement lines: 500
+- Payment candidates: 450
+- Automatic matches: 400
+- Automatic match rate: 80.0%
+- False matches: 0
+- Evaluation result: BUILD SUCCESS
+
+### k6 Payment Eligibility Load Test
+- Endpoint: GET /api/payments/pay-now-eligibility?customerId=620
+- Duration: 2 minutes
+- Maximum virtual users: 10
+- Total requests: 608
+- Successful checks: 608/608
+- Failed HTTP requests: 0 (0.00%)
+- Average response time: 95.13 ms
+- p95 response time: 106.3 ms
+- Maximum response time: 570.79 ms
+- Request rate: approximately 5.03 requests/second
+- Console-reported thresholds: passed (p95 below 1000 ms; failed request rate below 1%)
+
+Evidence:
+- reports/k6-run-report.txt
+- reports/k6-summary.json
+- reports/payment-eligibility-load-test.js
+
+### OWASP ZAP Quick Scan
+- Target: http://localhost:8080/login
+- Scan type: Quick Scan with traditional spider and active scanning
+- High: 0 alert types
+- Medium: 2 alert types
+- Low: 1 alert type
+- Informational: 3 alert types
+
+Findings included:
+- Medium: Content Security Policy (CSP) Header Not Set
+- Medium: Weak Authentication Method
+- Low: Cookie without SameSite Attribute
+
+Scope note: This scan targeted the login endpoint. It does not represent a complete authenticated scan of all application routes.
+
+Evidence: reports/paytrack-zap-report.html

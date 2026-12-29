@@ -1,4 +1,4 @@
-# PayTrack Release Notes
+﻿# PayTrack Release Notes
 
 ## Phase 1 - Invoicing Core
 
@@ -127,3 +127,38 @@ Coverage reporting is automated, but a minimum coverage threshold is not enforce
 Controller coverage and branch coverage remain areas for further improvement.
 
 These improvements are not part of the original v1.0.0 release snapshot.
+
+## 29 December 2026 - Phase 2 Reconciliation and Security Evidence
+
+### Bank Statement Matching
+- Evaluated the seeded 500-line bank statement.
+- Automatic matches: 400 out of 500.
+- Automatic match rate: 80.0%.
+- False matches: 0.
+
+### Payment Eligibility Performance
+- k6 load test duration: 2 minutes.
+- Total requests: 608; failed HTTP requests: 0.
+- Average response time: 95.13 ms.
+- p95 response time: 106.3 ms.
+- Maximum virtual users: 10.
+- Console-reported performance thresholds passed.
+
+### Security Scan
+OWASP ZAP Quick Scan was run against the login endpoint (`/login`).
+- High: 0
+- Medium: 2 alert types
+- Low: 1 alert type
+- Informational: 3 alert types
+
+The scan identified CSP Header Not Set and Weak Authentication Method as medium-risk findings, and Cookie without SameSite Attribute as a low-risk finding. The scan scope was the login endpoint and does not imply full authenticated application coverage.
+
+### Evidence Reports
+- [500-line evaluation report](reports/500-line-evaluation-report.txt)
+- [ZAP HTML report](reports/paytrack-zap-report.html)
+- [k6 run report](reports/k6-run-report.txt)
+- [k6 JSON summary](reports/k6-summary.json)
+- [k6 test script](reports/payment-eligibility-load-test.js)
+
+These Phase 2 results are additional evidence and do not modify the original v1.0.0 release snapshot.
+
