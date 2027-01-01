@@ -89,3 +89,29 @@ Existing invoice calculations, recurring invoice functionality, milestone proces
 This statement distinguishes original implementation, integration, testing and deployment work rather than claiming sole authorship of the complete application.
 
 The teammate's individual contribution statement should be confirmed separately.
+
+## Contributor: Aboli Faye
+
+### 1. Payment Processing and Customer Payment Hold
+- Implemented payment processing and gateway idempotency.
+- Implemented customer prepaid payment allocation.
+- Implemented the client-specific 60-day overdue invoice payment hold.
+- Added pay-now eligibility validation through `GET /api/payments/pay-now-eligibility`.
+- Added reconciliation tests for payment hold scenarios.
+
+### 2. Bank Statement Reconciliation
+- Implemented bank statement matching service with unit tests.
+- Added duplicate bank statement transaction detection.
+- Added a 500-line bank reconciliation evaluation.
+- Added a bank reconciliation performance benchmark.
+
+### 3. Performance and Security Evidence
+- Prepared k6 load-test evidence.
+- Prepared OWASP ZAP scan evidence.
+- Added reconciliation, performance and security reports to the repository.
+
+### 4. Payment and Invoice Support
+- Worked on invoice credit notes and PDF generation.
+- Fixed invoice PDF configuration in CI.
+- Added invoice-line validation before PDF generation.
+- Added Gitleaks secret scanning to CI.

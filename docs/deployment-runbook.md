@@ -11,7 +11,7 @@
 | PDF storage | Supabase S3-compatible storage |
 | Application packaging | Docker |
 
-Live URL: https://paytrack-1zo6.onrender.com
+Live URL: https://paytrack-spring-security-1.onrender.com
 
 ## 2. Deployment Configuration
 
@@ -20,7 +20,7 @@ Live URL: https://paytrack-1zo6.onrender.com
 - Root directory: paytrack-spring-security
 - Runtime: Docker
 - Java version: 17
-- Render region: Singapore
+- Render region: Oregon
 - Supabase region: Mumbai, ap-south-1
 - PDF bucket: paytrack-pdfs
 
@@ -193,3 +193,14 @@ The default validity period is 900 seconds.
 Do not regenerate the links before the expiry test.
 
 Avoid recording complete signed tokens or credentials in public documentation.
+
+## 13. Customer 60-Day Payment Hold Verification
+
+The client rule blocks a customer from creating a new Pay-Now link when an issued invoice is more than 60 days past due and has an outstanding balance.
+
+- Hold period: 60 days.
+- Eligibility endpoint: `GET /api/payments/pay-now-eligibility`.
+- A payment must be allocated before the customer becomes eligible again.
+- Exactly 60 days past due does not trigger the hold.
+- Verify payment allocation and eligibility using authorized test data.
+- Do not use real customer financial data during testing.
